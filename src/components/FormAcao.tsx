@@ -1,0 +1,60 @@
+"use client";
+
+import { useActionState, useEffect, useRef, startTransition } from "react";
+import { ESTADO_INICIAL, type EstadoAcao } from "@/lib/estado-acao";
+
+type Props = {
+  acao: (estado: EstadoAcao, dados: FormData) => Promise<EstadoAcao>;
+  children: React.ReactNode;
+  rotulo: string;
+  rotuloEnviando?: string;
+  /** Pergunta antes de enviar (ex.: exclusões) */
+  confirmar?: string;
+  /** Limpa os campos depois de salvar com sucesso (formulários de "novo") */
+  limparAoSalvar?: boolean;
+  classeBotao?: string;
+  className?: string;
+};
+
+/**
+ * Formulário que chama uma ação no servidor e mostra a resposta (erro ou sucesso) logo acima do botão.
+ * Em caso de erro, o que foi digitado continua nos campos.
+ */
+export function FormAcao({
+  acao,
+  children,
+  rotulo,
+  rotuloEnviando = "Salvando…",
+  confirmar,
+  limparAoSalvar,
+  classeBotao = "botao principal",
+  className,
+}: Props) {
+  const [estado, executar, enviando] = useActionState(acao, ESTADO_INICIAL);
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (limparAoSalvar && estado.ok) form.current?.reset();
+  }, [estado, limparAoSalvar]);
+
+  return (
+    <form
+      ref={form}
+      className={className}
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (confirmar && !window.confirm(confirmar)) return;
+        const dados = new FormData(e.currentTarget);
+        startTransition(() => executar(dados));
+      }}
+    >
+      {children}
+      <div className="acoes-form">
+        <button className={classeBotao} disabled={enviando}>{enviando ? rotuloEnviando : rotulo}</button>
+        {estado.erro && <span className="msg erro" role="alert">{estado.erro}</span>}
+        {estado.ok && !enviando && <span className="msg ok" role="status">{estado.ok}</span>}
+      </div>
+    </form>
+  );
+}

@@ -130,3 +130,40 @@ td.n, th.n { text-align: right; white-space: nowrap; }
   main { padding: 20px 16px 40px; }
   .ocultar-movel { display: none; }
 }
+
+/* ---------- Formulários da administração ---------- */
+.campos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 16px; }
+.campo.l2 { grid-column: span 2; }
+.campo.l4 { grid-column: 1 / -1; }
+.campo .opc { color: var(--suave); font-weight: 400; }
+.campo .ajuda { font-size: 13px; color: var(--suave); }
+.acoes-form { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.msg { font-size: 14px; }
+.msg.erro { color: var(--bordo); }
+.msg.ok { color: var(--verde); }
+.checks { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 14px; margin-bottom: 14px; }
+.checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; white-space: nowrap; }
+.checks input { accent-color: var(--verde); margin: 0; }
+.botao.pequeno { padding: 4px 10px; font-size: 14px; }
+.link.perigo { color: var(--bordo); }
+.arquivado { opacity: .55; }
+.voltar { display: inline-block; margin-bottom: 14px; }
+.linha-acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cartao-turma { border: 1px solid var(--linha); border-radius: 6px; padding: 16px 18px; margin-bottom: 14px; }
+.cartao-turma h3 { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.legenda-campos { font-size: 13px; color: var(--grafite); font-weight: 500; margin: 0 0 6px; }
+
+/* Abas (links) */
+.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--linha); margin-bottom: 20px; flex-wrap: wrap; }
+.abas a { border-bottom: 3px solid transparent; padding: 8px 14px; font-weight: 500; color: var(--grafite); text-decoration: none; margin-bottom: -1px; }
+.abas a[aria-current="page"] { border-bottom-color: var(--bordo); color: var(--bordo); }
+
+@media (max-width: 860px) {
+  .campos { grid-template-columns: 1fr 1fr; }
+  .campo.l2 { grid-column: 1 / -1; }
+}
+.visualmente-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.entrada-curta, .entrada-numero { border: 1px solid #cfd1d4; border-radius: 4px; padding: 6px 8px; background: #fff; }
+.entrada-curta { width: 180px; }
+.entrada-numero { width: 70px; }
+td .acoes-form { flex-wrap: nowrap; }
