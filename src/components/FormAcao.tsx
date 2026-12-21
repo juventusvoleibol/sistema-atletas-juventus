@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, startTransition } from "react";
 import { ESTADO_INICIAL, type EstadoAcao } from "@/lib/estado-acao";
+import { useConfirmacao } from "./Confirmacao";
 
 type Props = {
   acao: (estado: EstadoAcao, dados: FormData) => Promise<EstadoAcao>;
@@ -35,6 +36,7 @@ export function FormAcao({
 }: Props) {
   const [estado, executar, enviando] = useActionState(acao, ESTADO_INICIAL);
   const form = useRef<HTMLFormElement>(null);
+  const [janela, perguntar] = useConfirmacao();
 
   useEffect(() => {
     if (limparAoSalvar && estado.ok) form.current?.reset();
@@ -46,13 +48,14 @@ export function FormAcao({
       id={id}
       className={className}
       noValidate
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (confirmar && !window.confirm(confirmar)) return;
         const dados = new FormData(e.currentTarget);
+        if (confirmar && !(await perguntar({ titulo: rotulo, mensagem: confirmar, confirmar: rotulo, perigo: true }))) return;
         startTransition(() => executar(dados));
       }}
     >
+      {janela}
       {children}
       <div className="acoes-form">
         <button className={classeBotao} disabled={enviando}>{enviando ? rotuloEnviando : rotulo}</button>

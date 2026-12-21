@@ -214,3 +214,14 @@ td a.linha-link:hover { text-decoration: underline; }
 .botao.perigo { background: var(--bordo); border-color: var(--bordo); color: #fff; }
 .botao.perigo:hover { background: #6f262b; }
 details > summary { cursor: pointer; }
+
+/* Janela de confirmação (no lugar do aviso do navegador) */
+dialog.confirmacao { border: 1px solid var(--linha); border-top: 4px solid var(--verde); border-radius: 6px; padding: 0; width: min(440px, calc(100vw - 32px)); color: var(--texto); background: #fff; }
+dialog.confirmacao::backdrop { background: rgba(38, 40, 43, .45); }
+.confirmacao-corpo { overflow: hidden; border-radius: 6px; }
+.confirmacao-conteudo { padding: 20px 22px 18px; }
+.confirmacao-conteudo h2 { font-size: 24px; margin: 0 0 8px; }
+.confirmacao-mensagem { color: var(--grafite); line-height: 1.5; }
+.confirmacao-mensagem b { color: var(--texto); }
+.confirmacao-botoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+dialog.confirmacao.perigo { border-top-color: var(--bordo); }

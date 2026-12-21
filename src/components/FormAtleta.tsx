@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import { useConfirmacao } from "@/components/Confirmacao";
 import { campoValeParaNucleo, categoriaPelaIdade, PARENTESCOS, type CampoDefinicao } from "@/lib/campos";
 import { ESTADO_INICIAL, type EstadoAcao } from "@/lib/estado-acao";
 import { TIPOS_DESCONTO } from "@/lib/mensalidade";
@@ -60,13 +61,20 @@ export function FormAtleta(props: Props) {
   const pelaIdade = categoriaPelaIdade(nascimento, temporadaSel, categorias);
   const categoriaMostrada = categoriaEscolhida || pelaIdade?.id || "";
 
-  function escolherCategoria(id: string) {
+  const [janelaConfirmacao, perguntar] = useConfirmacao();
+
+  async function escolherCategoria(id: string) {
     if (!id || id === pelaIdade?.id) { setCategoriaEscolhida(""); return; }
     const nome = categorias.find((c) => c.id === id)?.nome;
-    const aviso = pelaIdade
-      ? `A categoria "${nome}" não corresponde à idade da atleta (pela idade seria "${pelaIdade.nome}"). Tem certeza?`
-      : `A categoria "${nome}" não corresponde à idade da atleta. Tem certeza?`;
-    if (window.confirm(aviso)) setCategoriaEscolhida(id);
+    const ok = await perguntar({
+      titulo: "Categoria diferente da idade",
+      mensagem: pelaIdade
+        ? <>A categoria <b>{nome}</b> não corresponde à idade da atleta. Pela idade, ela seria <b>{pelaIdade.nome}</b>. Tem certeza?</>
+        : <>A categoria <b>{nome}</b> não corresponde à idade da atleta. Tem certeza?</>,
+      confirmar: `Sim, usar ${nome}`,
+      cancelar: pelaIdade ? `Manter ${pelaIdade.nome}` : "Cancelar",
+    });
+    if (ok) setCategoriaEscolhida(id);
   }
 
   // Depois de salvar, a página recarrega a ficha (e este formulário volta ao modo de leitura)
@@ -154,6 +162,7 @@ export function FormAtleta(props: Props) {
         startTransition(() => executar(dados));
       }}
     >
+      {janelaConfirmacao}
       {estado.erro && <div className="aviso erro" role="alert">{estado.erro}</div>}
       <input type="hidden" name="id" value={valores.id ?? ""} />
       <input type="hidden" name="resp_total" value={resps.length} />
