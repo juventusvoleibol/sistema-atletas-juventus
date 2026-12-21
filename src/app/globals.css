@@ -1,0 +1,132 @@
+/* Identidade visual da Juventus (CLAUDE.md, seção 12.6).
+   Sóbrio: sem degradês, sem sombras, cantos de 4–6 px. */
+:root {
+  --bordo: #852e34;
+  --bordo-tint: #f6eced;
+  --verde: #008a4e;
+  --verde-escuro: #007542;
+  --verde-tint: #e8f4ee;
+  --grafite: #4d4d4d;
+  --aco: #808080;
+  --linha: #e1e2e4;
+  --fundo: #f5f6f7;
+  --texto: #26282b;
+  --suave: #6b6e73;
+  --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --corpo: "Barlow", "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: var(--corpo);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--texto);
+  background: var(--fundo);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+[hidden] { display: none !important; }
+a { color: inherit; }
+
+/* ---------- Estrutura com menu lateral ---------- */
+.app { display: grid; grid-template-columns: 232px minmax(0, 1fr); min-height: 100vh; }
+
+.lateral {
+  background: #fff;
+  border-right: 1px solid var(--linha);
+  display: flex;
+  flex-direction: column;
+  padding: 24px 0 20px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+.marca { display: flex; align-items: center; gap: 12px; padding: 0 20px 24px; text-decoration: none; }
+.marca img { width: 44px; height: 44px; object-fit: contain; }
+.marca strong { font-family: var(--cond); font-weight: 600; font-size: 22px; letter-spacing: .04em; color: var(--grafite); line-height: 1; }
+.marca span { display: block; font-size: 13px; color: var(--suave); margin-top: 3px; }
+
+nav a {
+  display: block;
+  padding: 9px 20px 9px 17px;
+  border-left: 3px solid transparent;
+  color: var(--grafite);
+  text-decoration: none;
+  font-weight: 500;
+}
+nav a:hover { background: var(--fundo); }
+nav a[aria-current="page"] { border-left-color: var(--bordo); color: var(--bordo); background: var(--bordo-tint); }
+
+.usuario { margin-top: auto; padding: 16px 20px 0; border-top: 1px solid var(--linha); font-size: 13px; color: var(--suave); }
+.usuario strong { display: block; color: var(--texto); font-weight: 500; font-size: 14px; }
+.usuario form { margin-top: 10px; }
+.sair-movel { display: none; }
+
+main { padding: 28px 36px 48px; max-width: 1120px; width: 100%; min-width: 0; }
+.topo { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
+.topo .acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+
+h1 { font-family: var(--cond); font-weight: 600; font-size: 34px; line-height: 1.05; margin: 0; }
+h2 { font-family: var(--cond); font-weight: 600; font-size: 22px; margin: 0 0 12px; }
+h3 { font-family: var(--cond); font-weight: 600; font-size: 18px; margin: 0 0 10px; }
+.sub { color: var(--suave); margin: 4px 0 0; max-width: 70ch; }
+.fraco { color: var(--suave); font-size: 14px; }
+
+/* ---------- Botões ---------- */
+.botao { border: 1px solid var(--grafite); background: #fff; border-radius: 4px; padding: 8px 14px; cursor: pointer; font-weight: 500; text-decoration: none; display: inline-block; }
+.botao:hover { background: var(--fundo); }
+.botao.principal { background: var(--verde); border-color: var(--verde); color: #fff; }
+.botao.principal:hover { background: var(--verde-escuro); }
+.botao.discreto { border-color: var(--linha); color: var(--grafite); }
+.botao:disabled { opacity: .45; cursor: not-allowed; }
+.link { background: none; border: 0; color: var(--grafite); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Blocos e avisos ---------- */
+.bloco { background: #fff; border: 1px solid var(--linha); border-radius: 6px; padding: 20px 22px; margin-bottom: 20px; }
+.aviso { border-left: 3px solid var(--verde); background: var(--verde-tint); padding: 10px 14px; margin-bottom: 20px; border-radius: 0 4px 4px 0; }
+.aviso.erro { border-left-color: var(--bordo); background: var(--bordo-tint); }
+
+/* ---------- Tabelas ---------- */
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; font-size: 13px; color: var(--suave); padding: 0 12px 8px 0; border-bottom: 1px solid var(--linha); }
+td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--linha); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+td.n, th.n { text-align: right; white-space: nowrap; }
+.rolagem { overflow-x: auto; }
+.vazio { padding: 28px 0; text-align: center; color: var(--suave); }
+.selo { display: inline-block; font-size: 13px; font-weight: 500; padding: 1px 8px; border-radius: 3px; white-space: nowrap; }
+.selo.pago { background: var(--verde-tint); color: var(--verde); }
+.selo.atraso { background: var(--bordo-tint); color: var(--bordo); }
+.selo.neutro { background: #edeeef; color: var(--grafite); }
+
+/* ---------- Formulários ---------- */
+.campo { display: flex; flex-direction: column; gap: 5px; min-width: 0; margin-bottom: 14px; }
+.campo label { font-size: 13px; color: var(--grafite); font-weight: 500; }
+.campo input, .campo select { border: 1px solid #cfd1d4; border-radius: 4px; padding: 8px 10px; background: #fff; width: 100%; }
+
+/* ---------- Telas de acesso (login, recuperar senha) ---------- */
+.acesso { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.acesso .bloco { width: 100%; max-width: 380px; padding: 28px; }
+.acesso .marca { padding: 0 0 22px; }
+.acesso h1 { font-size: 28px; margin-bottom: 18px; }
+.acesso .botao.principal { width: 100%; padding: 10px; }
+.acesso .rodape { margin-top: 16px; font-size: 14px; text-align: center; }
+
+/* ---------- Celular ---------- */
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  .lateral { position: static; height: auto; flex-direction: row; align-items: center; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--linha); overflow-x: auto; }
+  .lateral .marca { padding: 0 12px 0 0; }
+  .lateral .marca div, .usuario { display: none; }
+  .sair-movel { display: block; margin-left: auto; padding-left: 12px; white-space: nowrap; }
+  nav { display: flex; }
+  nav a { border-left: 0; border-bottom: 3px solid transparent; padding: 8px 12px; white-space: nowrap; }
+  nav a[aria-current="page"] { border-bottom-color: var(--bordo); }
+  main { padding: 20px 16px 40px; }
+  .ocultar-movel { display: none; }
+}

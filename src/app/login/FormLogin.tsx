@@ -1,0 +1,29 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useActionState } from "react";
+import { entrar, type EstadoForm } from "../acesso-actions";
+
+export function FormLogin() {
+  const [estado, acao, enviando] = useActionState<EstadoForm, FormData>(entrar, {});
+  const linkInvalido = useSearchParams().get("erro") === "link";
+  return (
+    <form action={acao} noValidate>
+      {estado.erro && <div className="aviso erro" role="alert">{estado.erro}</div>}
+      {!estado.erro && linkInvalido && (
+        <div className="aviso erro" role="alert">O link de recuperação expirou ou já foi usado. Peça um novo em “Esqueci minha senha”.</div>
+      )}
+      <div className="campo">
+        <label htmlFor="email">E-mail</label>
+        <input id="email" name="email" type="email" autoComplete="username" required autoFocus defaultValue={estado.email} />
+      </div>
+      <div className="campo">
+        <label htmlFor="senha">Senha</label>
+        <input id="senha" name="senha" type="password" autoComplete="current-password" required />
+      </div>
+      <button className="botao principal" disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
+      <p className="rodape"><Link href="/recuperar-senha" className="link">Esqueci minha senha</Link></p>
+    </form>
+  );
+}

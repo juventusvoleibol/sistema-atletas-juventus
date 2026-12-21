@@ -1,0 +1,38 @@
+import { redirect } from "next/navigation";
+import { criarClienteServidor } from "@/lib/supabase/server";
+import type { Papel } from "@/lib/perfis";
+
+export type Usuario = {
+  id: string;
+  email: string;
+  nome: string;
+  papel: Papel | null; // vazio = sem perfil ou desativado
+};
+
+/** Usuário logado e seu perfil. Redireciona para o login se não houver sessão. */
+export async function usuarioAtual(): Promise<Usuario> {
+  const supabase = await criarClienteServidor();
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims) redirect("/login");
+
+  const { data: perfil } = await supabase
+    .from("perfis")
+    .select("nome, papel, ativo")
+    .eq("id", claims.sub)
+    .maybeSingle();
+
+  return {
+    id: claims.sub,
+    email: (claims.email as string) ?? "",
+    nome: perfil?.nome ?? (claims.email as string) ?? "",
+    papel: perfil?.ativo ? (perfil.papel as Papel) : null,
+  };
+}
+
+/** Garante que o usuário tem um dos perfis; senão volta para a tela de atletas. */
+export async function exigirPapel(papeis: Papel[]): Promise<Usuario> {
+  const usuario = await usuarioAtual();
+  if (!usuario.papel || !papeis.includes(usuario.papel)) redirect("/atletas");
+  return usuario;
+}
