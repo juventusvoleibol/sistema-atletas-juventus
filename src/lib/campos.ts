@@ -100,7 +100,7 @@ export function lerValorCampo(campo: Pick<CampoDefinicao, "chave" | "tipo" | "op
     }
     case "cpf": {
       const r = lerCpf(texto);
-      return r.erro ? { valor: null, erro: `${campo.rotulo}: ${r.erro}` } : { valor: r.valor ?? null };
+      return r.erro ? { valor: null, erro: r.erro.startsWith("CPF") ? r.erro : `${campo.rotulo}: ${r.erro}` } : { valor: r.valor ?? null };
     }
     case "telefone":
       return { valor: normalizarCelular(texto) };

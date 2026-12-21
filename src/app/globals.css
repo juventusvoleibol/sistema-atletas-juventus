@@ -225,3 +225,20 @@ dialog.confirmacao::backdrop { background: rgba(38, 40, 43, .45); }
 .confirmacao-mensagem b { color: var(--texto); }
 .confirmacao-botoes { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
 dialog.confirmacao.perigo { border-top-color: var(--bordo); }
+
+/* Importação */
+.passos { display: flex; margin-bottom: 20px; font-size: 14px; color: var(--suave); flex-wrap: wrap; }
+.passos span { padding: 6px 14px; border: 1px solid var(--linha); background: #fff; }
+.passos span + span { border-left: 0; }
+.passos span.atual { color: var(--bordo); border-bottom: 2px solid var(--bordo); font-weight: 500; }
+.passos span.feito { color: var(--verde); }
+.ignorar { color: var(--suave); text-decoration: line-through; }
+.select-ligacao { border: 1px solid var(--linha); border-radius: 4px; padding: 6px 8px; background: #fff; max-width: 280px; }
+.resumo-import { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+.resumo-import div { border: 1px solid var(--linha); border-radius: 4px; padding: 12px 14px; }
+.resumo-import b { font-family: var(--cond); font-size: 30px; font-weight: 600; display: block; line-height: 1.1; }
+.pago { color: var(--verde); } .atraso { color: var(--bordo); }
+.respostas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px 16px; font-size: 14px; margin: 10px 0 0; }
+.respostas dt { color: var(--suave); font-size: 13px; }
+.respostas dd { margin: 0; }
+@media (max-width: 860px) { .resumo-import { grid-template-columns: 1fr; } }

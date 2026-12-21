@@ -614,3 +614,13 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Busca da lista: nome da atleta, CPF (parte dos números) ou nome/CPF de responsável; filtros por núcleo, turma, categoria e situação (inclui "sem matrícula").
 - Ajustes do dono: a categoria aparece só pelo nome (a da idade vem marcada; escolher outra abre uma confirmação na tela). Confirmações usam uma janela do próprio sistema, nunca o aviso do navegador. Turmas com duas categorias no nome ("Mirim/infantil", "Infantil/infanto") **ficam como estão**: o nome é da turma; cada atleta tem uma categoria só.
 
+### Etapa 5 (importação dos formulários), 21/12/2026
+- Leitura de planilhas: **read-excel-file** (.xlsx, só leitura, sem falhas de segurança conhecidas) e **papaparse** (.csv). Não usar o pacote `xlsx` do npm (versão com falhas sem correção) nem `exceljs` (depende de `unzipper` vulnerável).
+- A importação é gravada pela função `importar_formularios`, numa transação só: se uma linha falhar no banco, nada é gravado e a mensagem diz a linha.
+- `salvar_atleta` ganhou o modo **mesclar** (usado só pela importação): não tira da ficha responsáveis cadastrados no site (ex.: avó); reaproveita o pai/mãe já ligado mesmo sem CPF (reimportar não duplica); só troca pai/mãe se vier outra pessoa com outro CPF; não muda o responsável financeiro quando a planilha não decide.
+- **Célula vazia na planilha não apaga** o dado que já existe.
+- Problemas que bloqueiam a linha: nome, CPF (ausente, incompleto ou dígito inválido), data de nascimento, turma inexistente no núcleo, CPF repetido na planilha, nenhum responsável com nome. O resto vira **aviso** (responsável financeiro indefinido, responsável sem CPF ou sem nome, campo com valor inválido).
+- Saúde e foto do documento: a ligação dessas colunas é travada em "Não importar"; os dados nem chegam às pendências.
+- Linhas com problema ficam em `importacao_pendencias`; ao importar de novo o mesmo núcleo, as pendências antigas das mesmas atletas saem (vale a mais recente).
+- Planilha fictícia para testes: `testes/ficticios/` (gerada por `node scripts/gerar-planilha-ficticia.mjs`, com CPFs que casam com o seed).
+
