@@ -612,4 +612,5 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Histórico de alterações na ficha: só o admin vê.
 - **Exclusão definitiva (LGPD)** pela função `excluir_atleta_lgpd`: exige motivo e digitar o nome completo; apaga a atleta e os responsáveis que só ela tinha; apaga os dados pessoais das cópias no histórico.
 - Busca da lista: nome da atleta, CPF (parte dos números) ou nome/CPF de responsável; filtros por núcleo, turma, categoria e situação (inclui "sem matrícula").
+- Ajustes do dono: a categoria aparece só pelo nome (a da idade vem marcada; escolher outra abre uma confirmação na tela). Confirmações usam uma janela do próprio sistema, nunca o aviso do navegador. Turmas com duas categorias no nome ("Mirim/infantil", "Infantil/infanto") **ficam como estão**: o nome é da turma; cada atleta tem uma categoria só.
 
