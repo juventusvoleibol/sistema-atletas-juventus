@@ -1,0 +1,561 @@
+# Sistema Juventus Vôlei — Documento do projeto
+
+> **Para o Claude Code:** este é o documento-mestre do projeto. Leia-o inteiro antes de escrever qualquer código e volte a ele sempre que houver dúvida. Ele reúne todas as decisões tomadas com o dono do projeto, os motivos de cada uma e o que ainda está pendente. Quando algo aqui for ambíguo ou contraditório, **pergunte antes de supor**.
+
+---
+
+## 0. Como trabalhar neste projeto
+
+- **Quem conduz:** Prof. Dr. Carlos Leandro Tiggemann, preparador físico da Juventus Vôlei. Ele conhece PostgreSQL e Supabase, mas **não é desenvolvedor profissional**. Explique decisões técnicas em português claro, sem jargão desnecessário.
+- **Idioma:** toda a conversa, a interface, as mensagens de erro e os comentários de código voltados ao usuário são em **português do Brasil**. Nomes de variáveis, tabelas e funções podem ser em português ou inglês, desde que de forma consistente (sugestão: tabelas e colunas em português, sem acento, em `snake_case`).
+- **Uma etapa por vez** (seção 14). Ao fim de cada etapa:
+  - diga o que foi feito;
+  - diga como testar, com passos que ele consiga seguir;
+  - diga qual é a próxima etapa;
+  - espere a confirmação para seguir.
+- **Antes de decisões difíceis de desfazer** (estrutura do banco, autenticação, exclusão de dados, bibliotecas centrais), apresente as opções com prós e contras e **pergunte**.
+- **Comandos:** quando ele precisar rodar algo, diga exatamente o comando e em que pasta.
+- **Nunca use dados reais no desenvolvimento.** Use apenas dados fictícios (seed). Os arquivos reais de exemplo (relatório do banco, planilhas de respostas) contêm dados de menores: **ficam fora do git** (ver 12.3).
+- **Referência visual:** o arquivo `Juventus_sistema_demonstracao.html` é uma demonstração navegável, feita só em HTML e JavaScript e sem banco, que mostra as telas e o visual esperados. Use-o como referência de layout, linguagem e fluxo, **não como código-base**.
+
+---
+
+## 1. Contexto
+
+A **Juventus Vôlei** (Teutônia, RS) mantém uma escolinha de vôlei **mista** (meninas e meninos), com cerca de **800 atletas** distribuídas em **núcleos**: escolas parceiras, um programa formativo e as equipes competitivas. Cada núcleo tem suas turmas e seu valor de mensalidade.
+
+**Como funciona hoje:**
+- As matrículas chegam por **um Google Forms para cada núcleo (escola)**. As respostas viram planilhas, e os dados são passados à mão.
+- As listas de atletas (transporte para jogos, inscrições, chamadas) são montadas à mão.
+- As mensalidades são cobradas por **boleto no Sicoob**. O financeiro confere o relatório do banco linha por linha para saber quem pagou. Quem paga atrasado por **Pix** é controlado à parte.
+- Isso dá muito trabalho e gera erros.
+
+**O que o sistema resolve:**
+1. A matrícula anual passa a ser **importar a planilha do formulário**, e o sistema preenche ou atualiza todas as atletas de uma vez.
+2. Qualquer lista de atletas sai em PDF em segundos, com os campos que a pessoa escolher.
+3. O relatório de boletos do banco é importado e o sistema **dá baixa sozinho** nas mensalidades pagas. Só os casos duvidosos ficam para conferência, e os pagamentos por Pix são marcados à mão.
+
+---
+
+## 2. Escopo da primeira versão
+
+**Dentro:**
+1. Cadastro de atletas e responsáveis: importação dos formulários do Google, cadastro manual avulso e edição
+2. Campos do cadastro configuráveis pelo admin
+3. Gerador de listas em PDF ("Listagem de Atletas") com registro de quem gerou
+4. Mensalidades: tabela de preços por núcleo e temporada, cobranças mensais esperadas, importação do relatório de boletos do Sicoob, conciliação automática, fila de revisão, baixa manual (Pix e outros) e painel
+5. Administração: campos, núcleos, turmas e preços, usuários e registro de listas
+6. Login com três perfis (admin, financeiro, treinador)
+
+**Fora (não implementar agora):**
+- Treinamentos e testes físicos, gráficos de evolução e laudos. Podem voltar numa versão futura, então **não feche a porta** no modelo de dados, mas não construa nada disso.
+- Dados de saúde (ver 6.3)
+- Fotos: nem da atleta, nem de documentos (ver 6.3)
+- Acesso de pais e atletas ao sistema
+- Geração de boletos e cobrança Pix integrada ao banco
+- Envio automático de mensagens (WhatsApp, e-mail, SMS)
+- Controle de presença ou frequência
+- Reforço avançado de login: dois fatores, bloqueio por tentativas etc. Fica para uma etapa posterior, **com a estrutura preparada**.
+
+---
+
+## 3. Stack
+
+| Parte | Escolha | Observação |
+|---|---|---|
+| Banco, autenticação e arquivos | **Supabase** (Postgres + Auth + Storage) | **RLS em todas as tabelas desde a primeira migração** |
+| Front-end | **Next.js + TypeScript** (App Router) | Sugestão; proponha alternativa só com motivo forte |
+| Hospedagem | **Vercel** | |
+| Comparação de nomes | extensão **`pg_trgm`** do Postgres | `similarity()` e índices GIN |
+| Leitura de planilhas | biblioteca à sua escolha (ex.: SheetJS/`xlsx`, `papaparse`) | justifique |
+| Leitura de PDF | à sua escolha (ex.: `pdfjs-dist`, `pdf-parse`) | só como formato de reserva |
+| Geração de PDF | à sua escolha (ex.: `@react-pdf/renderer`, ou HTML para PDF no servidor) | justifique |
+| Migrações | **Supabase CLI**, versionadas no repositório | nada de alteração manual sem migração |
+
+**Plano do Supabase:** o desenvolvimento acontece no plano **Free**, numa **organização exclusiva da Juventus**. Antes de entrarem dados reais, a organização passa ao plano **Pro**, por causa do backup diário. O código não pode depender do plano.
+
+**Variáveis de ambiente:** a URL do Supabase e a chave pública (anon) vão no front-end. A **service role key nunca vai para o navegador**: é usada só no servidor (Route Handlers ou Server Actions) e fica fora do git (`.env.local` no `.gitignore`).
+
+---
+
+## 4. Usuários, perfis e permissões
+
+| Perfil | Atletas e responsáveis | Importar formulários | Listas em PDF | Mensalidades | Administração |
+|---|---|---|---|---|---|
+| **Admin** | ver, criar, editar | sim | gerar | ver e editar tudo | acesso total |
+| **Financeiro** | ver dados básicos e responsáveis | não | não | ver e editar tudo, importar relatório, baixa manual | não |
+| **Treinador** | **ver** (somente leitura, todos os núcleos) | não | gerar | não | não |
+
+Regras:
+- As permissões são garantidas **no banco (RLS)**, não só escondidas na interface. Um treinador que chame a API direto não pode ver valores de mensalidade nem editar nada.
+- O treinador **não vê** a situação da mensalidade de ninguém.
+- Pais e atletas não têm acesso.
+- **Login:** e-mail e senha pelo Supabase Auth. O perfil fica numa tabela `perfis` ligada a `auth.users`. Não há cadastro público: os usuários são criados pelo admin. A estrutura deve permitir, depois, dois fatores, política de senha, bloqueio por tentativas e expiração de sessão.
+
+---
+
+## 5. Núcleos, turmas e preços
+
+### 5.1 Estrutura
+- **Cada atleta pertence a uma única turma.** Não existe atleta em duas turmas ao mesmo tempo: isso foi decidido explicitamente.
+- Cada turma pertence a um **núcleo**.
+- O preço da mensalidade é definido **por núcleo e por temporada**.
+
+### 5.2 Dados iniciais (seed de produção)
+
+| Núcleo (sigla) | Turmas | 2026 | 2027 |
+|---|---|---|---|
+| Colégio Madre Bárbara (CMB) | Mini manhã, Mini baby, Mini tarde 1, Mini tarde 2, Pré mirim, Mirim, Infantil | R$ 165,00 | R$ 185,00 |
+| Colégio Martin Luther (CML) | Mini baby, Mini, Mirim/infantil | R$ 110,00 | R$ 125,00 |
+| Colégio Gustavo Adolfo (GA) | Mini, Mirim feminino, Mirim/infantil masculino, Infantil/infanto feminino | R$ 130,00 | R$ 145,00 |
+| Colégio Teutônia (Coteu) | Mini/mirim | R$ 80,00 | R$ 95,00 |
+| APDL formativo | Mirim manhã, Mini manhã, Mini tarde | **pendente** | **pendente** |
+| Competitivo feminino | Pré mirim, Mirim A, Mirim B, Infantil A (G2), Infantil B (G1), Infanto | R$ 120,00 | R$ 135,00 |
+| Competitivo masculino | Mirim masculino, Infantil masculino | R$ 85,00 | R$ 95,00 |
+
+### 5.3 Regras de preço
+- **A temporada vira em janeiro:** as competências de janeiro a dezembro de 2027 usam os valores de 2027.
+- O Pré mirim do Madre Bárbara paga o valor do CMB. O valor de R$ 85/95 vale para o Pré mirim do competitivo e para o competitivo masculino (*confirmar*).
+- A mensalidade da atleta é **calculada** a partir da tabela (núcleo da turma + temporada da competência). O cadastro **não** guarda o valor, só as **exceções**: desconto ou bolsa (percentual **ou** valor fixo) e motivo.
+- Núcleos, turmas e preços são editáveis na administração. Uma temporada nova é cadastrada uma vez, sem mexer nas 800 atletas.
+- Preço "pendente" (APDL): o sistema deve aceitar núcleo sem preço definido e mostrar "a definir", sem gerar cobrança até o valor ser cadastrado.
+
+### 5.4 Treinadores por turma
+
+| Treinador | Turmas |
+|---|---|
+| Matheus | Colégio Teutônia: Mini/mirim · Madre Bárbara: Pré mirim, Mirim, Infantil, Mini manhã, Mini tarde 2 |
+| Angela | Martin Luther: todas as turmas · Madre Bárbara: Mini baby, Mini tarde 1 |
+| Marlon | Gustavo Adolfo: Mini, Mirim feminino, Mirim/infantil masculino · Competitivo feminino: Infanto |
+| Savio | APDL formativo: todas as turmas · Competitivo feminino: Pré mirim, Mirim B, Infantil A (G2), Infantil B (G1) |
+| Augusto | Competitivo feminino: Mirim A |
+| João | Gustavo Adolfo: Infantil/infanto feminino |
+| Savio, Matheus e Marlon (revezam) | Competitivo masculino: Mirim masculino, Infantil masculino |
+
+- **Uma turma pode ter mais de um treinador** (caso do competitivo masculino), então a ligação é N:N.
+- Essa ligação é informativa e serve de filtro ("minhas turmas"). Pela seção 4, o treinador continua **vendo todas as atletas**.
+- *Confirmar:* "mini 1" e "mini 2" do Madre Bárbara foram entendidos como **Mini tarde 1** e **Mini tarde 2**.
+
+### 5.5 Categoria por idade
+- A categoria (Mini, Pré mirim, Mirim, Infantil, Infanto) é **calculada** pela data de nascimento, com **regra de corte configurável** na administração. Na Juventus: mirim = sub-14, infantil = sub-16, infanto = sub-19, contados pelo ano de nascimento em relação à temporada.
+- Serve para **informação e filtro**. Não substitui a turma, porque as turmas das escolas misturam idades ("Mirim/infantil", "Mini/mirim").
+
+---
+
+## 6. Cadastro de atletas
+
+### 6.1 Campos iniciais
+
+**Campos essenciais** (fixos, não podem ser removidos nem arquivados):
+- Nome completo
+- Data de nascimento
+- **CPF**: é a **chave de identificação** da atleta e deve ser único
+- Núcleo e turma
+
+**Campos padrão** (vêm dos formulários; o admin pode renomear, mudar a obrigatoriedade e arquivar):
+
+| Campo | Tipo | Obrigatório |
+|---|---|---|
+| Altura | número (metros, aceitar vírgula) | não |
+| Celular da atleta | texto (telefone) | não |
+| Escola em que estuda | texto | sim |
+| Série | texto | sim |
+| Turno escolar | escolha: Manhã, Tarde, Noite | sim |
+| Endereço | texto (**campo único**, como vem do formulário) | sim |
+| Escolinha ou clube anterior | texto | não |
+
+**Campos só do site** (não vêm do formulário; *confirmar se ficam*):
+
+| Campo | Tipo | Observação |
+|---|---|---|
+| Situação | escolha: Ativa, Afastada, Desligada | padrão "Ativa" |
+| Data de entrada | data | padrão: data da primeira importação |
+| Posição | escolha | opcional |
+| Mão dominante | escolha | opcional |
+
+**Responsáveis** (tabela própria, relação N:N com atletas):
+- **Pai:** nome, CPF, celular, e-mail
+- **Mãe:** nome, CPF, celular, e-mail
+- **Outros responsáveis**, adicionados no site: nome, CPF, parentesco (avó, avô, tia, tio, padrasto, madrasta, tutor…), celular, e-mail
+- **Irmãos compartilham o mesmo responsável**, reconhecido pelo CPF do responsável. Isso é essencial para a conciliação de boletos de irmãos.
+- **Responsável financeiro:** exatamente um dos responsáveis ligados à atleta
+- **Pagantes adicionais:** textos de "sacado" ou nomes que costumam pagar por aquela atleta. São alimentados automaticamente pela conciliação (9.4) e editáveis.
+
+**Financeiro da atleta:** desconto ou bolsa (percentual ou valor) e motivo.
+
+### 6.2 Campos configuráveis pelo admin
+O admin deve conseguir, de forma simples e sem programar:
+- **criar** campos: nome, tipo (texto, número, data, múltipla escolha com opções, sim ou não), obrigatoriedade e se vale para todos os núcleos ou para núcleos específicos;
+- **renomear**, **reordenar** e mudar a **obrigatoriedade**;
+- **arquivar** campos: somem do cadastro, da importação e das listas, mas os **dados antigos continuam guardados**;
+- editar as opções de campos de múltipla escolha.
+
+**Todo campo**, essencial, padrão ou criado, aparece **automaticamente** no cadastro e edição, na importação (como destino de coluna), nos filtros e nas colunas das listas em PDF.
+
+Sugestão de modelagem (avalie e proponha):
+- tabela `campos_definicao` com chave, rótulo, tipo, opções (`jsonb`), obrigatório, ativo, ordem, escopo por núcleo e se é essencial;
+- campos essenciais e padrão como colunas reais da tabela `atletas`, mapeados em `campos_definicao`;
+- campos criados pelo admin como valores numa coluna `jsonb` (`dados_extras`) em `atletas`, validados por tipo no servidor.
+
+### 6.3 Dados que NÃO são guardados (decisões tomadas, não reverter)
+- **Saúde:** a pergunta "Tem problema de saúde? Se sim, qual?" existe nos formulários, mas **é ignorada na importação** e não é armazenada em nenhum lugar.
+- **Foto do documento de identidade:** existe nos formulários (upload), mas **é ignorada na importação**. Nenhuma imagem é baixada do Google Drive nem guardada.
+- **Foto da atleta:** não há nesta versão.
+
+*Motivo:* são dados sensíveis de menores, e o clube preferiu não ter a responsabilidade de guardá-los.
+
+### 6.4 Cadastro manual e edição
+- Botão **"Cadastrar atleta"** para casos avulsos, com os mesmos campos. O caminho principal continua sendo a importação.
+- **Edição** de todos os dados da atleta e dos responsáveis, pelo admin.
+- Pelo menos **um responsável** com nome é exigido para salvar.
+- **Auditoria:** toda criação e alteração fica registrada (quem, quando, o que mudou: valores antes e depois).
+
+---
+
+## 7. Importação dos formulários do Google
+
+### 7.1 Contexto
+- Existe **um Google Forms para cada núcleo**. As perguntas são **as mesmas em todos**; muda só a lista de turmas da primeira pergunta.
+- A importação é a **forma de matrícula de todo ano**: os pais preenchem o formulário, a secretaria baixa a planilha de respostas (`.xlsx` ou `.csv`) e importa.
+- O sistema **não** se conecta ao Google nesta versão: a planilha é enviada como arquivo.
+
+### 7.2 Perguntas do formulário atual (competitivo feminino), na ordem
+
+| # | Pergunta (texto exato do Forms) | Tipo no Forms | Obrig. no Forms | Destino no sistema |
+|---|---|---|---|---|
+| — | Carimbo de data/hora | (gerado pelo Google) | — | não importar (pode ser guardado como data da resposta) |
+| 1 | Selecione a turma: | múltipla escolha | sim | turma |
+| 2 | Nome completo do aluno: | texto | sim | nome |
+| 3 | Data de nascimento: | data | sim | data de nascimento |
+| 4 | Altura: | texto | sim | altura |
+| 5 | CPF: | texto | sim | CPF da atleta |
+| 6 | Celular do aluno: | texto | sim | celular |
+| 7 | Escola que estuda: | texto | sim | escola |
+| 8 | Série: | texto | sim | série |
+| 9 | Turno em que estuda: | múltipla escolha (Manhã, Tarde, Noite) | sim | turno escolar |
+| 10 | Endereço: | texto | sim | endereço |
+| 11 | Tem problema de saúde? Se sim, qual? | texto | sim | **NÃO IMPORTAR** |
+| 12 | Já frequentou outra escolinha ou outro clube? Se sim, qual? | texto | sim | escolinha ou clube anterior |
+| 13 | Nome do pai: | texto | sim | pai: nome |
+| 14 | CPF do pai: | texto | sim | pai: CPF |
+| 15 | Celular do pai: | texto | sim | pai: celular |
+| 16 | Email do pai: | texto | sim | pai: e-mail |
+| 17 | Nome da mãe: | texto | **não** | mãe: nome |
+| 18 | CPF da mãe: | texto | sim | mãe: CPF |
+| 19 | Celular da mãe: | texto | sim | mãe: celular |
+| 20 | Email da mãe | texto | sim | mãe: e-mail |
+| 21 | Responsável financeiro: | **texto livre** | sim | responsável financeiro (interpretar) |
+| 22 | Foto do documento de identidade do aluno: | upload | não | **NÃO IMPORTAR** |
+
+Os textos das perguntas podem variar levemente entre os formulários (com ou sem ":", acentos). A ligação sugerida deve ser **tolerante** a isso.
+
+### 7.3 Fluxo na tela
+1. **Arquivo:** a secretaria escolhe o **núcleo** e envia a planilha.
+2. **Ligação das colunas:** o sistema lê o cabeçalho e sugere, para cada coluna, o campo de destino. As opções são todos os campos ativos, os campos de pai e mãe, "responsável financeiro", **"Não importar"** e **"Criar campo novo"** (que cria o campo e já o liga à coluna). A pessoa confere e ajusta.
+   - Colunas de saúde e foto do documento vêm **pré-marcadas como "Não importar"**.
+   - A ligação fica **salva por núcleo**, e as importações seguintes já vêm ligadas.
+3. **Prévia (nada é gravado ainda):** quantas atletas serão **criadas**, quantas serão **atualizadas** e uma lista das **linhas com problema**, com o motivo.
+4. **Confirmação:** grava tudo numa transação e mostra o resumo final. As linhas com problema ficam separadas para correção, sem ser descartadas.
+
+### 7.4 Regras de importação
+- **Identificação:** atleta com o **mesmo CPF** já cadastrado é **atualizada**; CPF novo cria uma atleta nova.
+- **Atualização:** os campos vindos da planilha **sobrescrevem** os existentes. Campos que não vieram na planilha (ex.: campos só do site, desconto) **não são apagados**. A alteração entra na auditoria.
+- **Limpeza:**
+  - CPF: só dígitos. CPF com dígitos faltando ou dígito verificador inválido gera uma linha com problema.
+  - Celular: só dígitos, normalizado para (DD) 9XXXX-XXXX quando possível.
+  - Data de nascimento: aceitar dd/mm/aaaa e o formato de data do Excel.
+  - Altura: aceitar "1,52", "1.52", "152" (cm) e "1,52m", convertendo para metros.
+  - Nomes: remover espaços extras. Guardar como digitado, mas comparar sem acento e sem diferença de maiúsculas.
+- **Turma:** deve existir no núcleo escolhido. Se não existir, a linha fica com problema ("Turma 'Mirim C' não existe no Competitivo feminino").
+- **Responsáveis:** criar ou **reaproveitar pelo CPF** do responsável, o que liga irmãos ao mesmo pai ou mãe. Se o CPF do responsável estiver vazio, criar sem CPF, mas sinalizar.
+- **Responsável financeiro (texto livre):** interpretar "pai", "mãe", "o pai", "a mãe" e variações, ou um nome igual ou parecido ao do pai ou da mãe. Se não der para decidir, deixar **pendente** para a secretaria escolher. Isso vale como linha com aviso, não como erro bloqueante.
+- **Idempotência:** importar a mesma planilha duas vezes **não duplica** nada.
+- **Desempenho:** ~800 linhas por importação no total, distribuídas em vários arquivos. Processar no servidor.
+
+---
+
+## 8. Listas em PDF ("Listagem de Atletas")
+
+- **Quem usa:** admin e treinadores.
+- **Passo 1, atletas:**
+  - filtros por núcleo, turma, categoria, idade, situação e qualquer campo do cadastro;
+  - depois de filtrar, a lista aparece com caixas marcadas, e a pessoa pode **tirar ou incluir atletas uma a uma**. Exemplo real: "todas do Mirim, menos a Sofia".
+- **Passo 2, campos:** a pessoa escolhe as colunas entre **todos os campos ativos** da atleta e os dos **responsáveis** (nome, CPF e celular do pai e da mãe, responsável financeiro). Exemplo real: lista de transporte com nome completo, CPF, nome dos pais e CPF dos pais.
+- **Passo 3, título:** padrão "Listagem de Atletas", **editável na hora** (ex.: "Lista de transporte, Copa X").
+- **Ordenação:** alfabética por nome (padrão), com opção por turma.
+- **PDF:**
+  - cabeçalho com o escudo da Juventus, título, núcleo e turma filtrados e total de atletas;
+  - tabela numerada, layout limpo, **sem coluna em branco** para assinatura;
+  - rodapé com data, hora e usuário que gerou, mais o aviso "Documento com dados pessoais. Não compartilhe fora do clube.";
+  - orientação paisagem automática quando houver muitas colunas.
+- **As listas não ficam salvas como modelo:** cada uma é montada na hora.
+- **Registro obrigatório:** toda geração grava quem, quando, título, filtros, campos e número de atletas (opcionalmente os IDs). Esse registro aparece na **tela de administração**. O motivo é que as listas podem conter CPF de menores.
+
+---
+
+## 9. Mensalidades
+
+### 9.1 Conceitos
+- **Competência:** o mês a que a mensalidade se refere (ex.: dezembro de 2026).
+- **Cobrança esperada:** para cada atleta ativa e cada competência, o sistema gera uma cobrança com o valor da tabela do núcleo (temporada da competência), já aplicado o desconto. Ex.: no dia 1º de cada mês, ou sob demanda pelo financeiro.
+- **Pagamento:** registro de dinheiro recebido, por boleto (importado) ou manual (Pix, dinheiro, transferência). **Um pagamento pode cobrir várias cobranças**: irmãos num só boleto, ou vários meses de uma vez.
+- **Situação de cada cobrança:** `em aberto` → `paga (boleto)` ou `paga (manual)`. Também pode ficar `em atraso` (vencida e em aberto), `cancelada` (pelo clube) ou `isenta`.
+- **O sistema não gera boletos.** Os boletos continuam sendo emitidos no Sicoob, como hoje (carnê).
+
+### 9.2 O relatório de boletos do Sicoob
+
+**Origem:** Sicoobnet, relatório **"Relatório - Títulos por Período"**, tipo de consulta **"Liquidação e baixa"**, com data inicial e final.
+
+**Formatos, por preferência:**
+1. **Planilha (Excel/CSV)** exportada pelo Sicoobnet: **formato principal**. O dono confirmou que existe; o arquivo de exemplo ainda será fornecido.
+2. **PDF** do mesmo relatório: **reserva**. O texto é extraível, mas **a ordem das colunas varia entre linhas** (às vezes o sacado vem antes do número, às vezes depois), então o parser precisa ser robusto.
+3. **Arquivo de retorno CNAB (.RET)**: padrão bancário e o mais confiável. Suporte opcional, se o banco oferecer.
+
+**Cabeçalho do relatório:** tipo de consulta, período, conta corrente, cedente, código do contrato.
+
+**Colunas de cada boleto:**
+
+| Coluna | Significado |
+|---|---|
+| **Sacado** | quem paga; formato "RESPONSÁVEL / ATLETA" (ver 9.3) |
+| **Nosso Número** | identificador único do boleto no banco (ex.: `713-6`). **Chave de idempotência** |
+| **Seu Número** | ex.: `VOLEIBOL-05`. É o **número da parcela do carnê**, **não** o mês |
+| **Valor (R$)** | valor do boleto |
+| **Dt. Liquid. / Dt. Baixa** | data do pagamento ou da baixa |
+| **Dt. Previsão Crédito** | quando o dinheiro cai na conta |
+| **Vlr. Mora, Vlr. Desc., Vlr. Outros Acresc.** | juros, desconto e acréscimos |
+| **Vencimento** | **define a competência** (o mês pago) |
+| **Vlr. Cobrado / Vlr. Baixado** | valor efetivamente cobrado ou baixado |
+| **Dt. Limite Pgto** | às vezes presente |
+
+**Grupos do relatório** (cada grupo tem título, linhas, total de valores e total de registros):
+
+| Código e título | Significado para o sistema |
+|---|---|
+| `58 - LIQUIDAÇÃO - VIA COMPENSAÇÃO` | **pago** |
+| `68 - LIQUIDAÇÃO - DÉBITO EM CONTA` | **pago** |
+| `215 - LIQUIDAÇÃO COBRANÇA - INTERCREDIS` | **pago** |
+| `11 - BAIXA POR DECURSO DE PRAZO` | boleto **venceu e não foi pago**; o banco o baixou. A competência **continua em aberto** (pode ter sido paga por Pix e marcada manualmente) |
+| `82 - BAIXA - PEDIDO CEDENTE` | boleto **cancelado pelo clube**. Não é pagamento. Mostrar como informação e não mudar a cobrança automaticamente |
+
+Trate códigos desconhecidos como "não classificado" e mostre-os na prévia para o financeiro decidir.
+
+**Volume típico:** um relatório de duas semanas teve ~300 boletos (218 pagos, 76 baixados por prazo, 9 cancelados).
+
+**Arquivo real de exemplo:** o dono tem um PDF real (`sicoobnet-relatorio-movimentacao-liquidacao-baixa_*.pdf`). Ele contém nomes reais de menores e pais: **use apenas localmente para testar o parser, nunca versione**. Para testes automatizados, crie um **arquivo fictício com o mesmo layout**.
+
+### 9.3 Particularidades do campo "Sacado" (exemplos fictícios)
+- Formato padrão: `MARIA / ANA SILVA` (primeiro nome do responsável / nome da atleta)
+- Separador alternativo: `MARIA - ANA SILVA`, `MARIA SILVA - ANA SILVA`
+- Sem espaço: `JOAO/ PEDRO COSTA`, `MARCOS /LIA KRAUSE`
+- **Irmãos:** `PAULO / ISADORA E HELENA WEBER`. Variação: `NEIVA / BRUNO E CARLA`, sem sobrenome
+- **Abreviações e cortes:** `CRISTIANE / LAURA S`, `RENATO / BIANCA M. FONTANA`, nomes truncados no fim
+- **Só o nome da atleta**, sem responsável, também acontece: `CAROLINA WAGNER`
+- Maiúsculas, com ou sem acento; erros de digitação são possíveis (ex.: "FERNADA" em vez de "FERNANDA")
+
+### 9.4 Conciliação automática
+Para cada boleto **pago**:
+1. **Vínculo aprendido:** se aquele texto de Sacado, normalizado, já foi confirmado antes, liga direto à atleta ou atletas.
+2. **Separar** responsável e atleta pelo primeiro "/" ou " - ". Detectar irmãos por " E " na parte da atleta.
+3. **Nome da atleta** comparado com o cadastro por semelhança (`pg_trgm`, sem acento, em maiúsculas), considerando abreviações (inicial = início do sobrenome).
+4. **Primeiro nome do responsável** comparado com os responsáveis daquela atleta, como confirmação que aumenta a confiança.
+5. **Valor:** comparado com a mensalidade esperada da competência; para irmãos, com a **soma** das mensalidades.
+6. **Competência:** a partir do **vencimento** do boleto. Um mesmo relatório traz boletos de meses anteriores pagos com atraso; eles devem dar baixa no mês certo.
+
+**Faixas de decisão** (limiares configuráveis pelo admin):
+- **alta confiança:** dá baixa automaticamente;
+- **média confiança:** vai para a **fila de revisão** com a sugestão pré-selecionada e o motivo da dúvida;
+- **baixa confiança:** vai para a fila sem sugestão.
+
+**Fila de revisão:** o financeiro confirma ou escolhe outra atleta, pode **dividir** um boleto entre irmãos e pode marcar a entrada como "não é mensalidade". **Toda confirmação grava o vínculo Sacado → atleta(s)**, e no próximo relatório o mesmo sacado é reconhecido sozinho.
+
+**Idempotência:** reimportar o mesmo relatório não duplica pagamentos (chave: Nosso Número + data de liquidação).
+
+**Prévia antes de gravar**, com o resumo: pagos ligados automaticamente, a conferir, baixados sem pagamento, cancelados e não classificados.
+
+### 9.5 Baixa manual (Pix e outros)
+- Para pagamentos fora do boleto, em geral **Pix de mensalidade atrasada**.
+- Campos: atleta, competência ou competências, valor, forma (Pix, dinheiro, transferência), data do pagamento e observação.
+- O valor vem preenchido com a mensalidade esperada e é editável.
+- Fica registrado quem marcou e quando. É possível **desfazer**, e o desfazer também fica registrado.
+
+### 9.6 Painel de mensalidades
+- Situação da competência: pagas, em aberto, em atraso, a conferir (contagens e barra de proporção).
+- **Lista de quem está em aberto**: atleta, núcleo, responsável financeiro, telefone, meses em aberto e valor total. Com filtros por núcleo e turma. **Só lista**: o sistema não envia cobranças.
+- Histórico de cobranças e pagamentos na ficha de cada atleta (visível para admin e financeiro).
+
+### 9.7 Pendências do financeiro
+- Valores fora da tabela que aparecem nos boletos: R$ 50, R$ 230, R$ 500. Podem ser desconto, bolsa ou pagamento de vários meses. **O modelo precisa suportar um pagamento cobrindo vários meses e descontos por atleta**, seja qual for a resposta.
+- Valor do APDL formativo.
+
+---
+
+## 10. Telas (referência: demonstração em HTML)
+
+Menu lateral, conforme o perfil:
+
+| Tela | Perfis | Conteúdo |
+|---|---|---|
+| **Atletas** | todos | busca por nome, CPF ou responsável; filtros por núcleo e turma; tabela (nome, núcleo, turma, categoria, responsável financeiro e, só para admin e financeiro, situação da mensalidade). Clique abre a **ficha** |
+| **Ficha da atleta** | todos (edição só admin) | cabeçalho com nome, núcleo, turma, categoria e mensalidade; formulário com todos os campos ativos (gerado a partir das definições); responsáveis (pai, mãe, outros, com "adicionar outro responsável"); responsável financeiro; desconto; histórico de mensalidades. Botão **Editar cadastro** → **Salvar** ou **Cancelar** |
+| **Cadastrar atleta** | admin | mesmo formulário da ficha, vazio |
+| **Importar formulários** | admin | 3 passos: Arquivo → Ligação das colunas → Prévia → Confirmar (seção 7) |
+| **Listas em PDF** | admin, treinador | seleção de atletas, campos e título → prévia → salvar em PDF (seção 8) |
+| **Mensalidades** | admin, financeiro | abas **Painel**, **A conferir** (fila) e **Baixa manual**; botão **Importar relatório do Sicoob** |
+| **Administração** | admin | abas **Campos do cadastro**, **Núcleos e preços**, **Usuários**, **Listas geradas**. Futuramente também: auditoria e limiares de conciliação |
+| **Login** | — | e-mail e senha; recuperação de senha por e-mail |
+
+---
+
+## 11. Modelo de dados (sugestão inicial; proponha a versão final e **espere aprovação**)
+
+```
+perfis (id = auth.users.id, nome, papel: admin|financeiro|treinador, ativo, criado_em)
+
+nucleos (id, sigla, nome, ativo, ordem)
+turmas (id, nucleo_id, nome, ativo, ordem)
+turma_treinadores (turma_id, perfil_id)                            -- N:N; turma pode ter vários treinadores
+precos (id, nucleo_id, temporada int, valor numeric null)        -- unique(nucleo_id, temporada)
+regras_categoria (id, nome, idade_min, idade_max, ordem)          -- configurável
+
+campos_definicao (id, chave, rotulo, tipo, opcoes jsonb, obrigatorio, ativo, essencial,
+                  ordem, nucleos_ids uuid[] null)                 -- null = todos os núcleos
+
+atletas (id, nome, cpf unique, data_nascimento, turma_id, situacao, data_entrada,
+         altura, celular, escola, serie, turno, endereco, clube_anterior,
+         posicao, mao_dominante,
+         dados_extras jsonb,                                       -- campos criados pelo admin
+         desconto_tipo (percentual|valor|null), desconto_valor, desconto_motivo,
+         responsavel_financeiro_id, criado_em, atualizado_em)
+
+responsaveis (id, nome, cpf unique null, celular, email, criado_em)
+atleta_responsaveis (atleta_id, responsavel_id, parentesco: mae|pai|avo|...)   -- N:N
+
+importacoes_forms (id, nucleo_id, arquivo_nome, criado_por, criado_em, resumo jsonb)
+mapeamentos_forms (id, nucleo_id, pergunta_normalizada, destino)  -- ligação salva por núcleo
+importacao_pendencias (id, importacao_id, linha, dados jsonb, problema, resolvido)
+
+cobrancas (id, atleta_id, competencia date, valor_esperado, situacao, criado_em)
+                                                                  -- unique(atleta_id, competencia)
+pagamentos (id, origem: boleto|manual, forma, valor, data_pagamento,
+            nosso_numero null, sacado null, vencimento null, grupo_banco null,
+            relatorio_id null, registrado_por, criado_em, desfeito_em null)
+pagamento_cobrancas (pagamento_id, cobranca_id, valor_alocado)    -- 1 pagamento → N cobranças
+relatorios_banco (id, arquivo_nome, formato, periodo_ini, periodo_fim, importado_por, criado_em, resumo jsonb)
+boletos_pendentes (id, relatorio_id, dados jsonb, sugestao jsonb, confianca, situacao)  -- fila
+vinculos_sacado (id, sacado_normalizado unique, atleta_ids uuid[], confirmado_por, criado_em)
+
+listas_geradas (id, gerado_por, gerado_em, titulo, filtros jsonb, campos text[], qtd_atletas, atleta_ids uuid[])
+auditoria (id, tabela, registro_id, acao, antes jsonb, depois jsonb, usuario_id, criado_em)
+```
+
+Pontos de atenção:
+- RLS em **todas** as tabelas, com políticas por papel (função `papel_atual()` lendo de `perfis`).
+- Auditoria por **triggers** nas tabelas principais.
+- Índices: `atletas.cpf`; GIN trigram em `atletas.nome` (versão normalizada sem acento); `responsaveis.cpf`; `cobrancas(atleta_id, competencia)`; `pagamentos.nosso_numero`.
+- Função de normalização de texto (sem acento, maiúsculas, espaços únicos) usada tanto na importação quanto na conciliação. Extensão `unaccent`.
+
+---
+
+## 12. Segurança, LGPD e qualidade
+
+### 12.1 Dados de menores
+- RLS em todas as tabelas, conforme a seção 4.
+- Nenhuma chave secreta no front-end.
+- Auditoria de criações, alterações, importações, baixas manuais e listas geradas.
+- Atleta desligada **não é apagada**: muda de situação e preserva o histórico. Prever **exclusão definitiva** sob solicitação, com registro, porque a LGPD dá esse direito aos responsáveis.
+- Não guardar saúde nem fotos de documentos (6.3).
+
+### 12.2 Recomendações para os formulários do Google
+Repassar ao clube. Não bloqueiam o desenvolvimento.
+- Trocar "Responsável financeiro" de texto livre para **múltipla escolha: Pai / Mãe / Outro**.
+- Deixar nome, CPF e contatos da mãe e do pai com a **mesma obrigatoriedade** (hoje o nome da mãe é opcional, mas o CPF dela é obrigatório). Explicar que pelo menos um precisa ser preenchido.
+- Ativar a **validação de resposta** para CPF e celular.
+- Incluir perguntas de **consentimento LGPD** e de **autorização de uso de imagem**.
+- Remover as perguntas de **saúde** e de **foto do documento**, já que o sistema não as guarda.
+
+### 12.3 Repositório
+- `.gitignore` com `.env*`, a pasta `dados-reais/` (para arquivos reais de teste, que nunca são versionados), `*.ret` e `*.pdf` de relatórios.
+- Seed com dados **fictícios**: núcleos, turmas e preços reais (seção 5), ~40 atletas fictícias de vários núcleos, mistas, incluindo irmãos, e um relatório fictício do banco no mesmo layout.
+
+### 12.4 Testes
+- **Testes automatizados** para as partes críticas:
+  - normalização de CPF, celular, datas e altura;
+  - interpretação do responsável financeiro;
+  - parser do relatório do banco (planilha e PDF);
+  - separação do Sacado (responsável, atleta e irmãos);
+  - conciliação (faixas de confiança, irmãos, competência pelo vencimento);
+  - idempotência das importações;
+  - políticas de RLS por perfil.
+
+### 12.5 Interface
+- Português do Brasil, **linguagem neutra quanto a gênero**, porque a escolinha é mista: "atletas", "pessoa responsável", "cadastro atualizado"; evitar "cadastrada" e "ativas".
+- Datas em dd/mm/aaaa, valores em R$ 1.234,56, fuso America/Sao_Paulo.
+- Uso principal no computador (secretaria e financeiro), mas responsiva (treinadores no celular).
+- Acessibilidade: foco visível no teclado, contraste adequado, rótulos em todos os campos.
+- Mensagens de erro dizem o que aconteceu e como corrigir, sem pedir desculpas e sem ser vagas.
+
+### 12.6 Identidade visual
+- **Cores do escudo:** bordô `#852E34`, verde `#008A4E`, grafite `#4D4D4D`, cinza `#808080`, sobre fundo claro `#F5F6F7` e branco.
+- **Uso semântico:** verde = pago/confirmado/ação principal; bordô = atraso/erro/item ativo no menu; grafite = a conferir/neutro.
+- **Tipografia:** Barlow Condensed (600) em títulos e números grandes, Barlow (400/500) no texto. Números tabulares.
+- **Estilo sóbrio e minimalista:** sem degradês, sem sombras, sem ícones decorativos, cantos levemente arredondados (4–6 px). As **faixas diagonais** do escudo aparecem num único lugar (topo da ficha da atleta).
+- Escudo no menu e no cabeçalho dos PDFs (o arquivo será fornecido; a demonstração em HTML tem a imagem embutida).
+
+---
+
+## 13. Glossário
+
+| Termo | Significado |
+|---|---|
+| Núcleo | escola parceira ou programa (ex.: Madre Bárbara, Competitivo feminino) |
+| Turma | grupo de treino dentro do núcleo (ex.: Mini tarde 1, Mirim A) |
+| Categoria | faixa etária calculada pela data de nascimento (Mini, Pré mirim, Mirim, Infantil, Infanto) |
+| Temporada | ano de preços; vira em janeiro |
+| Competência | mês de referência de uma mensalidade |
+| Sacado | quem aparece como pagador no boleto ("RESPONSÁVEL / ATLETA") |
+| Nosso Número | identificador único do boleto no banco |
+| Seu Número | número da parcela do carnê ("VOLEIBOL-05"); **não** é o mês |
+| Liquidação | boleto pago |
+| Baixa por decurso de prazo | boleto vencido e não pago, baixado pelo banco |
+| Baixa pedido cedente | boleto cancelado pelo clube |
+| Conciliação | ligar cada pagamento do banco à atleta e ao mês certos |
+| Baixa manual | registrar à mão um pagamento feito fora do boleto (Pix etc.) |
+
+---
+
+## 14. Ordem de desenvolvimento
+
+Cada etapa termina com instruções de teste e espera a aprovação do dono.
+
+1. **Modelo de dados.** Apresente o diagrama (tabelas, relações, chaves, índices) e as políticas de RLS, com base na seção 11. Explique as escolhas. **Não crie nada antes da aprovação.**
+2. **Base do projeto:**
+   - Next.js + TypeScript + Supabase (local, com Supabase CLI);
+   - migrações iniciais e seed fictício;
+   - login com e-mail e senha;
+   - os três perfis, com o menu conforme o perfil;
+   - layout com a identidade visual.
+3. **Administração de núcleos, turmas e preços**, com os dados da seção 5 e a regra de categoria.
+4. **Campos configuráveis** (6.2), **ficha da atleta**, **edição** e **cadastro manual**, com o formulário gerado a partir das definições, e a auditoria.
+5. **Importação dos formulários do Google** (seção 7): ligação, prévia, confirmação e pendências.
+6. **Listas em PDF** com registro (seção 8).
+7. **Mensalidades**, em partes:
+   - (a) cobranças esperadas e painel;
+   - (b) baixa manual;
+   - (c) importação do relatório do Sicoob (planilha primeiro, PDF depois);
+   - (d) conciliação e fila de revisão.
+8. **Revisão de segurança** antes dos dados reais (RLS, chaves, `.gitignore`, auditoria) e checklist para passar ao plano Pro e ao deploy na Vercel.
+9. (Depois) **Reforço do login**: dois fatores, política de senha, bloqueio por tentativas.
+
+---
+
+## 15. Pendências (o dono vai fornecer)
+
+- [ ] Valor do APDL formativo e se "Mini Teutônia" é o mesmo núcleo
+- [ ] Confirmar a quem se aplica o valor de R$ 85/95 (pré mirim do competitivo e competitivo masculino)
+- [ ] Significado dos valores R$ 50, R$ 230 e R$ 500 vistos nos boletos
+- [ ] Exemplo da **planilha** (Excel/CSV) do relatório do Sicoob
+- [ ] Lista de usuários com e-mail e perfil (os treinadores por turma já estão na seção 5.4)
+- [ ] Confirmar os campos só do site: situação, data de entrada, posição, mão dominante
+- [ ] Arquivo do escudo em alta resolução (PNG com fundo transparente ou SVG)
+- [ ] Data em que o sistema precisa estar em uso (início da temporada 2027)
