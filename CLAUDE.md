@@ -593,3 +593,11 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - **Ambiente de testes do dono: projeto Supabase na nuvem ("juventus-dev", plano Free), sem Docker.** Motivo: ele não é desenvolvedor e precisa abrir o sistema em mais de um computador. Esse projeto recebe só dados fictícios; o de produção será outro. O Supabase local (Docker) continua funcionando para quem desenvolve, e os testes de RLS (`npm run db:test`) são rodados pelo Claude a cada etapa.
 - As configurações de login do `supabase/config.jsonc` valem só para o Supabase local; no projeto da nuvem elas são enviadas com `npx supabase config push` ou ajustadas no painel.
 
+### Etapa 3 (administração de núcleos, turmas e preços), 21/12/2026
+- Núcleos e turmas não são excluídos: são **arquivados** (somem das listas de escolha, o histórico fica).
+- Preço especial de turma em branco = a turma paga o valor do núcleo. Preço do núcleo em branco = "a definir" (sem cobrança).
+- Mudar um preço não altera cobranças já geradas (o valor fica gravado na cobrança).
+- Nova temporada: copia meses cobrados e vencimento da anterior e, opcionalmente, os preços (depois ajustáveis).
+- Categorias ordenadas pela idade máxima; a faixa e os anos de nascimento são mostrados para a temporada mais recente.
+- O treinador de cada turma é escolhido entre os usuários com perfil "treinador" (cadastro de usuários fica para etapa posterior).
+
