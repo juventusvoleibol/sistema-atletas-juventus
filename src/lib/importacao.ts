@@ -275,3 +275,15 @@ export function processarLinhas(linhas: Celula[][], ctx: ContextoImportacao): { 
 
   return { itens, problemas };
 }
+
+/** Índices das colunas a destacar, pelo texto do problema da linha. */
+export function colunasComProblema(motivos: string[], mapeamento: string[]): number[] {
+  const texto = motivos.join(" ").toLowerCase();
+  const alvo: string[] = [];
+  if (/cpf (com|repetido)|falta o cpf|dígito verificador/.test(texto) && !/cpf (do pai|da mãe)/.test(texto)) alvo.push("campo:cpf");
+  if (texto.includes("turma")) alvo.push("campo:turma");
+  if (texto.includes("nome da atleta")) alvo.push("campo:nome");
+  if (texto.includes("data")) alvo.push("campo:data_nascimento");
+  if (texto.includes("pessoa responsável")) alvo.push("pai.nome", "mae.nome");
+  return mapeamento.flatMap((d, i) => (alvo.includes(d) ? [i] : []));
+}

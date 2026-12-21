@@ -2,10 +2,11 @@
 
 import { createHash } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import Papa from "papaparse";
 import { readSheet } from "read-excel-file/universal-single-thread";
 import { campoValeParaNucleo, chaveDoRotulo, type CampoDefinicao } from "@/lib/campos";
-import { celulaParaTexto, normalizarPergunta, perguntaProibida, processarLinhas, sugerirDestino } from "@/lib/importacao";
+import { celulaParaTexto, colunasComProblema, normalizarPergunta, perguntaProibida, processarLinhas, sugerirDestino } from "@/lib/importacao";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/usuario";
 
@@ -226,4 +227,60 @@ export async function resolverPendencia(_: unknown, dados: FormData) {
   if (error) return { erro: "Não foi possível marcar como resolvida. Tente de novo." };
   revalidatePath("/importar", "layout");
   return { ok: "Pendência marcada como resolvida.", vez: Date.now() };
+}
+
+/**
+ * Corrige uma linha com problema e importa na hora. Usa a ligação das colunas salva do núcleo.
+ * Se ainda houver problema, a linha continua na lista com o motivo atualizado.
+ */
+export async function corrigirPendencia(_: unknown, form: FormData): Promise<{ erro?: string; campos?: string[]; vez?: number }> {
+  const supabase = await clienteAdmin();
+  if (!supabase) return { erro: "Só a administração pode corrigir pendências." };
+  const id = String(form.get("id") ?? "");
+  const { data: p } = await supabase.from("importacao_pendencias")
+    .select("id, linha, dados, importacoes_forms(nucleo_id, temporada)").eq("id", id).maybeSingle();
+  if (!p) return { erro: "Esta linha não existe mais. Recarregue a página." };
+  const imp = p.importacoes_forms as unknown as { nucleo_id: string; temporada: number };
+
+  const antigos = (p.dados ?? {}) as Record<string, string>;
+  const cabecalho = Object.keys(antigos).filter((k) => k !== "__nome");
+  const valores = cabecalho.map((_, i) => String(form.get(`v_${i}`) ?? "").trim());
+
+  const [{ data: campos }, { data: salvos }, { data: turmas }, { data: nucleo }] = await Promise.all([
+    supabase.from("campos_definicao").select("*").eq("ativo", true),
+    supabase.from("mapeamentos_forms").select("pergunta_normalizada, destino").eq("nucleo_id", imp.nucleo_id),
+    supabase.from("turmas").select("id, nome").eq("nucleo_id", imp.nucleo_id).eq("ativo", true),
+    supabase.from("nucleos").select("nome").eq("id", imp.nucleo_id).maybeSingle(),
+  ]);
+  const doNucleo = ((campos ?? []) as CampoDefinicao[]).filter((c) => campoValeParaNucleo(c, imp.nucleo_id));
+  const mapaSalvo = Object.fromEntries((salvos ?? []).map((m) => [m.pergunta_normalizada, m.destino]));
+  const mapeamento = cabecalho.map((t) => sugerirDestino(t, doNucleo, mapaSalvo));
+
+  const cpfs = valores.map((v) => v.replace(/\D/g, "")).filter((c) => c.length === 11);
+  const { data: existentes } = cpfs.length ? await supabase.from("atletas").select("id, cpf").in("cpf", cpfs) : { data: [] };
+  const { itens, problemas } = processarLinhas([valores], {
+    cabecalho, mapeamento, campos: doNucleo, turmas: turmas ?? [], nucleoNome: nucleo?.nome ?? "",
+    temporada: imp.temporada, cpfsExistentes: new Set((existentes ?? []).map((a) => a.cpf as string)),
+  });
+
+  const novosDados = { ...Object.fromEntries(cabecalho.map((t, i) => [t, valores[i]])), __nome: antigos.__nome };
+  if (problemas.length) {
+    const motivos = problemas[0].motivos;
+    await supabase.from("importacao_pendencias").update({ dados: { ...novosDados, __nome: problemas[0].nome }, problema: motivos.join(" ") }).eq("id", id);
+    revalidatePath("/importar/pendencias");
+    return { erro: `Ainda há problema: ${motivos.join(" ")}`, campos: colunasComProblema(motivos, mapeamento).map((i) => `v_${i}`), vez: Date.now() };
+  }
+
+  const item = itens[0];
+  const atletaId = (existentes ?? []).find((a) => a.cpf === item.cpf)?.id ?? null;
+  const { error } = await supabase.rpc("salvar_atleta", { dados: { ...item.payload, id: atletaId } });
+  if (error) return { erro: `Não foi possível importar: ${error.message}`, vez: Date.now() };
+
+  const usuario = await usuarioAtual();
+  await supabase.from("importacao_pendencias")
+    .update({ dados: { ...novosDados, __nome: item.nome }, resolvido: true, resolvido_por: usuario.id, resolvido_em: new Date().toISOString() })
+    .eq("id", id);
+  revalidatePath("/importar", "layout");
+  revalidatePath("/atletas", "layout");
+  redirect(`/importar/pendencias?corrigida=${encodeURIComponent(item.nome)}&acao=${item.acao}`);
 }

@@ -242,3 +242,12 @@ dialog.confirmacao.perigo { border-top-color: var(--bordo); }
 .respostas dt { color: var(--suave); font-size: 13px; }
 .respostas dd { margin: 0; }
 @media (max-width: 860px) { .resumo-import { grid-template-columns: 1fr; } }
+
+/* Linhas com problema (editáveis) */
+.pendencia h2 { margin: 0; }
+.pendencia .fraco { margin: 2px 0 12px; }
+.grupo-pendencia { border: 0; border-top: 1px solid var(--linha); margin: 6px 0 0; padding: 12px 0 0; }
+.grupo-pendencia legend { font-family: var(--cond); font-weight: 600; font-size: 17px; padding: 0 8px 0 0; color: var(--grafite); }
+.lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.campos.duas { grid-template-columns: 1fr 1fr; }
+@media (max-width: 860px) { .lado-a-lado { grid-template-columns: 1fr; } }

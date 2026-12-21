@@ -623,4 +623,5 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Saúde e foto do documento: a ligação dessas colunas é travada em "Não importar"; os dados nem chegam às pendências.
 - Linhas com problema ficam em `importacao_pendencias`; ao importar de novo o mesmo núcleo, as pendências antigas das mesmas atletas saem (vale a mais recente).
 - Planilha fictícia para testes: `testes/ficticios/` (gerada por `node scripts/gerar-planilha-ficticia.mjs`, com CPFs que casam com o seed).
+- **Linhas com problema são editáveis** (pedido do dono): cada linha aparece como formulário (Atleta; Pai e Mãe lado a lado; Responsável financeiro), com o campo do problema em destaque e a turma em lista de escolha. "Corrigir e importar" reprocessa só aquela linha com as mesmas regras e grava na hora; se ainda houver problema, o motivo é atualizado. "Tirar da lista sem importar" para respostas duplicadas ou de teste.
 
