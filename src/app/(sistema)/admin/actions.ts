@@ -162,44 +162,6 @@ export async function salvarTurma(_: EstadoAcao, dados: FormData): Promise<Estad
   return ok(ativo ? "Turma salva." : "Turma arquivada. Os dados antigos continuam guardados.");
 }
 
-/** Sobe ou desce uma turma (ou núcleo) na ordem de exibição. */
-export async function moverTurma(dados: FormData) {
-  const supabase = await clienteAdmin();
-  if (!supabase) return;
-  const id = texto(dados, "turma_id");
-  const nucleoId = texto(dados, "nucleo_id");
-  const direcao = texto(dados, "direcao") === "subir" ? -1 : 1;
-  const { data: turmas } = await supabase.from("turmas").select("id").eq("nucleo_id", nucleoId).order("ordem").order("nome");
-  if (!turmas) return;
-  const ids = turmas.map((t) => t.id as string);
-  const i = ids.indexOf(id);
-  const j = i + direcao;
-  if (i < 0 || j < 0 || j >= ids.length) return;
-  [ids[i], ids[j]] = [ids[j], ids[i]];
-  for (const [ordem, turmaId] of ids.entries()) {
-    await supabase.from("turmas").update({ ordem: ordem + 1 }).eq("id", turmaId);
-  }
-  revalidarAdmin();
-}
-
-export async function moverNucleo(dados: FormData) {
-  const supabase = await clienteAdmin();
-  if (!supabase) return;
-  const id = texto(dados, "nucleo_id");
-  const direcao = texto(dados, "direcao") === "subir" ? -1 : 1;
-  const { data: nucleos } = await supabase.from("nucleos").select("id").order("ordem").order("nome");
-  if (!nucleos) return;
-  const ids = nucleos.map((n) => n.id as string);
-  const i = ids.indexOf(id);
-  const j = i + direcao;
-  if (i < 0 || j < 0 || j >= ids.length) return;
-  [ids[i], ids[j]] = [ids[j], ids[i]];
-  for (const [ordem, nucleoId] of ids.entries()) {
-    await supabase.from("nucleos").update({ ordem: ordem + 1 }).eq("id", nucleoId);
-  }
-  revalidarAdmin();
-}
-
 // ---------------------------------------------------------------------------
 // Temporadas
 // ---------------------------------------------------------------------------

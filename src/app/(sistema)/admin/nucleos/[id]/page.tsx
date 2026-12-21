@@ -4,7 +4,8 @@ import { FormAcao } from "@/components/FormAcao";
 import { anoAtual, valorParaCampo } from "@/lib/formato";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
-import { criarTurma, moverTurma, salvarNucleo, salvarPrecos, salvarTurma } from "../../actions";
+import { ordenarTurmas } from "@/lib/ordem";
+import { criarTurma, salvarNucleo, salvarPrecos, salvarTurma } from "../../actions";
 
 const NAIPES = [
   { valor: "feminino", rotulo: "Feminina" },
@@ -24,7 +25,7 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
   const [{ data: nucleo }, { data: turmas }, { data: precos }, { data: temporadas }, { data: treinadores }, { data: ligacoes }] =
     await Promise.all([
       supabase.from("nucleos").select("id, sigla, nome, ativo").eq("id", id).maybeSingle(),
-      supabase.from("turmas").select("id, nome, naipe, ativo").eq("nucleo_id", id).order("ordem").order("nome"),
+      supabase.from("turmas").select("id, nome, naipe, ativo").eq("nucleo_id", id),
       supabase.from("precos").select("turma_id, temporada, valor").eq("nucleo_id", id),
       supabase.from("temporadas").select("ano").gte("ano", anoAtual()).order("ano"),
       supabase.from("perfis").select("id, nome").eq("papel", "treinador").eq("ativo", true).order("nome"),
@@ -87,27 +88,13 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
       <div className="bloco">
         <h2>Turmas</h2>
         {(turmas ?? []).length === 0 && <p className="fraco">Nenhuma turma ainda. Crie a primeira abaixo.</p>}
-        {(turmas ?? []).map((t, i, todas) => {
+        {ordenarTurmas(turmas ?? []).map((t) => {
           const daTurma = (ligacoes ?? []).filter((l) => l.turma_id === t.id).map((l) => l.perfil_id as string);
           return (
             <div key={t.id} className={`cartao-turma ${t.ativo ? "" : "arquivado"}`}>
               <h3>
                 {t.nome}
                 {!t.ativo && <span className="selo neutro">arquivada</span>}
-                <span className="linha-acoes" style={{ marginLeft: "auto", fontFamily: "var(--corpo)", fontWeight: 400, fontSize: 14 }}>
-                  <form action={moverTurma}>
-                    <input type="hidden" name="turma_id" value={t.id} />
-                    <input type="hidden" name="nucleo_id" value={nucleo.id} />
-                    <input type="hidden" name="direcao" value="subir" />
-                    <button className="link" disabled={i === 0} aria-label={`Subir ${t.nome}`}>Subir</button>
-                  </form>
-                  <form action={moverTurma}>
-                    <input type="hidden" name="turma_id" value={t.id} />
-                    <input type="hidden" name="nucleo_id" value={nucleo.id} />
-                    <input type="hidden" name="direcao" value="descer" />
-                    <button className="link" disabled={i === todas.length - 1} aria-label={`Descer ${t.nome}`}>Descer</button>
-                  </form>
-                </span>
               </h3>
               <FormAcao acao={salvarTurma} rotulo="Salvar turma" classeBotao="botao">
                 <input type="hidden" name="turma_id" value={t.id} />

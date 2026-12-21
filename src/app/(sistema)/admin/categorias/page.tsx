@@ -7,7 +7,7 @@ import { criarCategoria, excluirCategoria, salvarCategoria } from "../actions";
 export default async function Categorias() {
   await exigirPapel(["admin"]);
   const supabase = await criarClienteServidor();
-  const { data: categorias } = await supabase.from("regras_categoria").select("id, nome, idade_max").order("idade_max");
+  const { data: categorias } = await supabase.from("regras_categoria").select("id, nome, idade_max").order("idade_max", { ascending: false });
 
   return (
     <>
@@ -26,7 +26,7 @@ export default async function Categorias() {
           </thead>
           <tbody>
             {(categorias ?? []).map((c, i, todas) => {
-              const min = i === 0 ? null : (todas[i - 1].idade_max as number) + 1;
+              const min = i === todas.length - 1 ? null : (todas[i + 1].idade_max as number) + 1;
               const max = c.idade_max as number;
               return (
                 <tr key={c.id}>

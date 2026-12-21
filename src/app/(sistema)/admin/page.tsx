@@ -3,7 +3,8 @@ import { FormAcao } from "@/components/FormAcao";
 import { anoAtual, formatarReal } from "@/lib/formato";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
-import { criarNucleo, moverNucleo } from "./actions";
+import { ordenarNucleosPorPreco, ordenarTurmas } from "@/lib/ordem";
+import { criarNucleo } from "./actions";
 
 type Preco = { nucleo_id: string; turma_id: string | null; temporada: number; valor: number | null };
 
@@ -12,8 +13,8 @@ export default async function NucleosEPrecos() {
   await exigirPapel(["admin"]);
   const supabase = await criarClienteServidor();
   const [{ data: nucleos }, { data: turmas }, { data: precos }, { data: temporadas }] = await Promise.all([
-    supabase.from("nucleos").select("id, sigla, nome, ativo").order("ordem").order("nome"),
-    supabase.from("turmas").select("id, nucleo_id, nome, ativo").order("ordem").order("nome"),
+    supabase.from("nucleos").select("id, sigla, nome, ativo"),
+    supabase.from("turmas").select("id, nucleo_id, nome, ativo"),
     supabase.from("precos").select("nucleo_id, turma_id, temporada, valor"),
     supabase.from("temporadas").select("ano").gte("ano", anoAtual()).order("ano"),
   ]);
@@ -21,6 +22,7 @@ export default async function NucleosEPrecos() {
   const listaPrecos = (precos ?? []) as Preco[];
   const precoNucleo = (nucleoId: string, ano: number) =>
     listaPrecos.find((p) => p.nucleo_id === nucleoId && !p.turma_id && p.temporada === ano)?.valor ?? null;
+  const ordenados = ordenarNucleosPorPreco(nucleos ?? [], (n) => (anos.length ? precoNucleo(n.id, anos[0]) : null));
   const excecoes = (nucleoId: string, ano: number) =>
     listaPrecos
       .filter((p) => p.nucleo_id === nucleoId && p.turma_id && p.temporada === ano)
@@ -39,14 +41,14 @@ export default async function NucleosEPrecos() {
             </tr>
           </thead>
           <tbody>
-            {(nucleos ?? []).map((n, i, todos) => (
+            {ordenados.map((n) => (
               <tr key={n.id} className={n.ativo ? "" : "arquivado"}>
                 <td>
                   <b>{n.nome}</b> <span className="fraco">({n.sigla})</span>
                   {!n.ativo && <> <span className="selo neutro">arquivado</span></>}
                 </td>
                 <td className="ocultar-movel fraco">
-                  {(turmas ?? []).filter((t) => t.nucleo_id === n.id && t.ativo).map((t) => t.nome).join(", ") || "Nenhuma turma"}
+                  {ordenarTurmas((turmas ?? []).filter((t) => t.nucleo_id === n.id && t.ativo)).map((t) => t.nome).join(", ") || "Nenhuma turma"}
                 </td>
                 {anos.map((a) => {
                   const valor = precoNucleo(n.id, a);
@@ -60,25 +62,13 @@ export default async function NucleosEPrecos() {
                   );
                 })}
                 <td className="n">
-                  <div className="linha-acoes" style={{ justifyContent: "flex-end" }}>
-                    <form action={moverNucleo}>
-                      <input type="hidden" name="nucleo_id" value={n.id} />
-                      <input type="hidden" name="direcao" value="subir" />
-                      <button className="link" disabled={i === 0} aria-label={`Subir ${n.nome}`}>Subir</button>
-                    </form>
-                    <form action={moverNucleo}>
-                      <input type="hidden" name="nucleo_id" value={n.id} />
-                      <input type="hidden" name="direcao" value="descer" />
-                      <button className="link" disabled={i === todos.length - 1} aria-label={`Descer ${n.nome}`}>Descer</button>
-                    </form>
-                    <Link href={`/admin/nucleos/${n.id}`} className="botao pequeno">Editar</Link>
-                  </div>
+                  <Link href={`/admin/nucleos/${n.id}`} className="botao pequeno">Editar</Link>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="fraco" style={{ margin: "12px 0 0" }}>A mensalidade de cada atleta vem desta tabela, pelo núcleo da turma.</p>
+        <p className="fraco" style={{ margin: "12px 0 0" }}>A mensalidade de cada atleta vem desta tabela, pelo núcleo da turma. Os núcleos aparecem da maior para a menor mensalidade.</p>
       </div>
 
       <div className="bloco">
