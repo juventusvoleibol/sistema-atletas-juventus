@@ -590,4 +590,6 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Sem cadastro público (`enable_signup: false`); senha mínima de 8 caracteres com letras e números.
 - Fontes Barlow servidas pelo próprio projeto (`@fontsource`), sem depender do Google Fonts.
 - Arquivos `.xlsx`, `.xls`, `.csv`, `.ret` e PDFs de relatório são ignorados pelo git; só entram arquivos fictícios dentro de pastas chamadas `ficticios/`.
+- **Ambiente de testes do dono: projeto Supabase na nuvem ("juventus-dev", plano Free), sem Docker.** Motivo: ele não é desenvolvedor e precisa abrir o sistema em mais de um computador. Esse projeto recebe só dados fictícios; o de produção será outro. O Supabase local (Docker) continua funcionando para quem desenvolve, e os testes de RLS (`npm run db:test`) são rodados pelo Claude a cada etapa.
+- As configurações de login do `supabase/config.jsonc` valem só para o Supabase local; no projeto da nuvem elas são enviadas com `npx supabase config push` ou ajustadas no painel.
 
