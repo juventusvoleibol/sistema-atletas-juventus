@@ -16,7 +16,10 @@
 - **Antes de decisões difíceis de desfazer** (estrutura do banco, autenticação, exclusão de dados, bibliotecas centrais), apresente as opções com prós e contras e **pergunte**.
 - **Comandos:** quando ele precisar rodar algo, diga exatamente o comando e em que pasta.
 - **Nunca use dados reais no desenvolvimento.** Use apenas dados fictícios (seed). Os arquivos reais de exemplo (relatório do banco, planilhas de respostas) contêm dados de menores: **ficam fora do git** (ver 12.3).
-- **Referência visual:** o arquivo `Juventus_sistema_demonstracao.html` é uma demonstração navegável, feita só em HTML e JavaScript e sem banco, que mostra as telas e o visual esperados. Use-o como referência de layout, linguagem e fluxo, **não como código-base**.
+- **Referência visual:** o arquivo `referencia/Juventus_sistema_demonstracao.html` é uma demonstração navegável, feita só em HTML e JavaScript e sem banco, que mostra as telas e o visual esperados. Use-o como referência de layout, linguagem e fluxo, **não como código-base**.
+
+- **Next.js 16:** esta versão mudou bastante (ex.: `middleware` agora se chama `proxy`, Cache Components ligado). Antes de escrever código do Next, leia `AGENTS.md` e a documentação em `node_modules/next/dist/docs/`.
+- **Decisões tomadas depois deste documento** estão na seção 16 e valem por cima das seções anteriores.
 
 ---
 
@@ -551,11 +554,42 @@ Cada etapa termina com instruções de teste e espera a aprovação do dono.
 
 ## 15. Pendências (o dono vai fornecer)
 
-- [ ] Valor do APDL formativo e se "Mini Teutônia" é o mesmo núcleo
-- [ ] Confirmar a quem se aplica o valor de R$ 85/95 (pré mirim do competitivo e competitivo masculino)
+- [x] Valor do APDL formativo: R$ 80/95 (seção 16)
+- [ ] Confirmar se "Mini Teutônia" é o mesmo núcleo que o APDL formativo
+- [x] Valor de R$ 85/95: Pré mirim do Competitivo feminino e Competitivo masculino (seção 16)
 - [ ] Significado dos valores R$ 50, R$ 230 e R$ 500 vistos nos boletos
 - [ ] Exemplo da **planilha** (Excel/CSV) do relatório do Sicoob
 - [ ] Lista de usuários com e-mail e perfil (os treinadores por turma já estão na seção 5.4)
 - [ ] Confirmar os campos só do site: situação, data de entrada, posição, mão dominante
 - [ ] Arquivo do escudo em alta resolução (PNG com fundo transparente ou SVG)
 - [ ] Data em que o sistema precisa estar em uso (início da temporada 2027)
+
+---
+
+## 16. Decisões registradas durante o desenvolvimento
+
+Valem por cima do que estiver diferente nas seções anteriores.
+
+### Etapa 1 (modelo de dados), 21/12/2026
+- **Matrícula por temporada:** tabela `matriculas` (atleta, temporada, turma, situação, data de entrada), uma por atleta por ano. Turma e situação ficam na matrícula, não na atleta. Quem não renovar fica sem matrícula no ano e não é cobrado.
+- **Situação:** mantém "Ativa, Afastada, Desligada". Só matrícula **Ativa** gera cobrança.
+- **Sexo:** não há campo na atleta. A turma tem `naipe` (feminino, masculino, misto). Masculinas: Mirim masculino e Infantil masculino (Competitivo masculino) e Mirim/infantil masculino (Gustavo Adolfo).
+- **Permissões:** financeiro vê todos os dados do cadastro e as mensalidades; treinador vê o cadastro, mas nada de dinheiro. Por isso o desconto fica em tabela separada (`atleta_financeiro`): o RLS é por linha, não por coluna.
+- **Preço:** por núcleo e temporada, com **exceção opcional por turma**. O Pré mirim do Competitivo feminino paga R$ 85 (2026) e R$ 95 (2027).
+- **APDL formativo / Mini Teutônia:** R$ 80 (2026) e R$ 95 (2027), igual ao Coteu. *Confirmar se APDL formativo e Mini Teutônia são o mesmo núcleo.*
+- **Cobrança:** janeiro a dezembro, **vencimento dia 10** (configurável em `temporadas`). Em 2027 o sistema entra em uso em fevereiro, mas **janeiro de 2027 também é gerado**; quem já pagou janeiro é marcado pela baixa manual (avaliar "baixa em lote" na etapa 7).
+- **Desconto:** percentual (obrigatório), "R$ a menos" e "valor combinado" (desejáveis). Enum `tipo_desconto`.
+- **Categorias:** pela idade que a atleta completa no ano da temporada: Mini até 11, Pré mirim 12, Mirim 13–14, Infantil 15–16, Infanto 17–19. Editáveis na administração; cada atleta pode ter a categoria trocada à mão (`categoria_manual_id`).
+- **Exclusão definitiva (LGPD):** apaga os dados pessoais também das cópias da auditoria e deixa só "excluído a pedido, em data, por usuário". Cobranças e pagamentos ficam, sem ligação com a pessoa (`atleta_id` vira nulo).
+- **Relatório do banco:** guardar **todas** as linhas do relatório (tabela `boletos`), não só as pendentes. Chave de idempotência: nosso número + data de liquidação. A fila "A conferir" é um filtro dessa tabela.
+- **Vínculos de sacado:** tabela de ligação `vinculo_sacado_atletas` em vez de lista de IDs.
+- **Listas geradas:** guardam também os IDs das atletas.
+
+### Etapa 2 (base do projeto), 21/12/2026
+- Projeto na raiz do repositório. Supabase CLI como dependência do projeto (`npx supabase ...`).
+- Sem cadastro público (`enable_signup: false`); senha mínima de 8 caracteres com letras e números.
+- Fontes Barlow servidas pelo próprio projeto (`@fontsource`), sem depender do Google Fonts.
+- Arquivos `.xlsx`, `.xls`, `.csv`, `.ret` e PDFs de relatório são ignorados pelo git; só entram arquivos fictícios dentro de pastas chamadas `ficticios/`.
+- **Ambiente de testes do dono: projeto Supabase na nuvem ("juventus-dev", plano Free), sem Docker.** Motivo: ele não é desenvolvedor e precisa abrir o sistema em mais de um computador. Esse projeto recebe só dados fictícios; o de produção será outro. O Supabase local (Docker) continua funcionando para quem desenvolve, e os testes de RLS (`npm run db:test`) são rodados pelo Claude a cada etapa.
+- As configurações de login do `supabase/config.jsonc` valem só para o Supabase local; no projeto da nuvem elas são enviadas com `npx supabase config push` ou ajustadas no painel.
+
