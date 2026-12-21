@@ -603,3 +603,13 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - **Ajustes pedidos pelo dono depois da etapa 3:** o Pré mirim do competitivo virou **núcleo próprio** ("Competitivo pré mirim", sigla CPM, R$ 95 em 2027), em vez de preço especial de turma; a tela não mostra mais preço especial por turma (o banco ainda permite, se voltar a ser preciso). A **temporada 2026 saiu** (o sistema começa em 2027); a administração mostra só a temporada atual e as futuras. Textos explicativos enxugados.
 - **Ordem automática, sem "Subir/Descer"** (pedido do dono): núcleos da maior para a menor mensalidade da temporada atual ("a definir" no fim); turmas da categoria mais velha para a mais nova pelo nome (Infanto → Mini baby); categorias da maior idade para a menor. A ordem se atualiza sozinha quando um preço ou nome muda.
 
+### Etapa 4 (campos, ficha, edição, cadastro manual, auditoria), 21/12/2026
+- A ficha é gravada pela função `salvar_atleta` do banco, **numa transação só** (atleta, matrícula, responsáveis e desconto), com as permissões de quem chama (RLS).
+- **Responsável reaproveitado pelo CPF** (ex.: pai de uma irmã): os dados existentes **nunca são apagados**, só completados. Se a pessoa já estava na ficha, o que for editado vale (inclusive apagar).
+- Campos arquivados não aparecem no formulário e **não são alterados** ao salvar (os dados ficam guardados). Campos extras ficam em `dados_extras`.
+- Tipo de um campo não muda depois de criado (só nome, opções, obrigatoriedade, uso, núcleos e posição). Campos essenciais só mudam de posição.
+- Edição só pelo admin. Financeiro vê a ficha, a mensalidade e o desconto, sem editar. Treinador vê a ficha sem dinheiro e sem histórico.
+- Histórico de alterações na ficha: só o admin vê.
+- **Exclusão definitiva (LGPD)** pela função `excluir_atleta_lgpd`: exige motivo e digitar o nome completo; apaga a atleta e os responsáveis que só ela tinha; apaga os dados pessoais das cópias no histórico.
+- Busca da lista: nome da atleta, CPF (parte dos números) ou nome/CPF de responsável; filtros por núcleo, turma, categoria e situação (inclui "sem matrícula").
+

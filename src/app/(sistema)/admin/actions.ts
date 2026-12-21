@@ -258,3 +258,86 @@ export async function excluirCategoria(_: EstadoAcao, dados: FormData): Promise<
   revalidarAdmin();
   return ok("Categoria excluída.");
 }
+
+// ---------------------------------------------------------------------------
+// Campos do cadastro
+// ---------------------------------------------------------------------------
+
+function lerOpcoes(dados: FormData): string[] {
+  return [...new Set(texto(dados, "opcoes").split(/[,;\n]/).map((o) => o.trim()).filter(Boolean))];
+}
+
+/** Reposiciona um campo na ordem (1 = primeiro) e renumera os demais. */
+async function reposicionarCampo(supabase: Awaited<ReturnType<typeof criarClienteServidor>>, id: string, posicao: number) {
+  const { data: todos } = await supabase.from("campos_definicao").select("id").order("ordem").order("rotulo");
+  if (!todos) return;
+  const ids = todos.map((c) => c.id as string).filter((x) => x !== id);
+  const alvo = Math.min(Math.max(1, posicao), ids.length + 1) - 1;
+  ids.splice(alvo, 0, id);
+  for (const [i, campoId] of ids.entries()) {
+    await supabase.from("campos_definicao").update({ ordem: i + 1 }).eq("id", campoId);
+  }
+}
+
+export async function salvarCampo(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {
+  const supabase = await clienteAdmin();
+  if (!supabase) return SEM_PERMISSAO;
+  const id = texto(dados, "id");
+  const { data: atual } = await supabase.from("campos_definicao").select("*").eq("id", id).maybeSingle();
+  if (!atual) return erro("Campo não encontrado. Recarregue a página.");
+
+  const posicao = Number(texto(dados, "posicao"));
+  if (!Number.isInteger(posicao) || posicao < 1) return erro("A posição deve ser um número inteiro, a partir de 1.");
+
+  const mudancas: Record<string, unknown> = {};
+  if (!atual.essencial) {
+    const rotulo = texto(dados, "rotulo");
+    if (!rotulo) return erro("Dê um nome ao campo.");
+    mudancas.rotulo = rotulo;
+    mudancas.obrigatorio = dados.get("obrigatorio") === "sim";
+    mudancas.ativo = dados.get("ativo") === "sim";
+    const nucleos = dados.getAll("nucleos").map(String).filter(Boolean);
+    mudancas.nucleos_ids = nucleos.length ? nucleos : null;
+    if (atual.tipo === "escolha") {
+      const opcoes = lerOpcoes(dados);
+      if (!opcoes.length) return erro("Informe as opções, separadas por vírgula.");
+      mudancas.opcoes = opcoes;
+    }
+  }
+  if (Object.keys(mudancas).length) {
+    const { error } = await supabase.from("campos_definicao").update(mudancas).eq("id", id);
+    if (error) return mensagemBanco(error, "Já existe um campo com esse nome.");
+  }
+  if (posicao !== atual.ordem) await reposicionarCampo(supabase, id, posicao);
+  revalidarAdmin();
+  if (mudancas.ativo === false && atual.ativo) {
+    return ok(`"${mudancas.rotulo}" arquivado. Ele some do cadastro, da importação e das listas, mas os dados antigos continuam guardados.`);
+  }
+  return ok("Campo salvo.");
+}
+
+export async function criarCampo(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {
+  const supabase = await clienteAdmin();
+  if (!supabase) return SEM_PERMISSAO;
+  const { chaveDoRotulo } = await import("@/lib/campos");
+  const rotulo = texto(dados, "rotulo");
+  const tipo = texto(dados, "tipo");
+  if (!rotulo) return erro("Dê um nome ao campo.");
+  if (!["texto", "numero", "data", "escolha", "simnao"].includes(tipo)) return erro("Escolha o tipo do campo.");
+  const opcoes = tipo === "escolha" ? lerOpcoes(dados) : null;
+  if (tipo === "escolha" && !opcoes?.length) return erro("Informe as opções, separadas por vírgula. Ex.: PP, P, M, G, GG");
+
+  const { data: existentes } = await supabase.from("campos_definicao").select("chave, ordem");
+  const chave = chaveDoRotulo(rotulo, (existentes ?? []).map((c) => c.chave as string));
+  const ordem = Math.max(0, ...(existentes ?? []).map((c) => c.ordem as number)) + 1;
+  const nucleos = dados.getAll("nucleos").map(String).filter(Boolean);
+
+  const { error } = await supabase.from("campos_definicao").insert({
+    chave, rotulo, tipo, opcoes, ordem, local: "extra",
+    obrigatorio: dados.get("obrigatorio") === "sim",
+    nucleos_ids: nucleos.length ? nucleos : null,
+  });
+  if (error) return mensagemBanco(error, "Já existe um campo com esse nome.");
+  revalidarAdmin();
+  return ok(`Campo "${rotulo}" criado. Ele já aparece no cadastro das atletas, na importação e nas listas.`);
+}

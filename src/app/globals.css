@@ -167,3 +167,47 @@ td.n, th.n { text-align: right; white-space: nowrap; }
 .entrada-curta { width: 180px; }
 .entrada-numero { width: 70px; }
 td .acoes-form { flex-wrap: nowrap; }
+
+/* Interruptor (liga/desliga) */
+.interruptor { position: relative; display: inline-block; width: 34px; height: 20px; vertical-align: middle; }
+.interruptor input { opacity: 0; width: 0; height: 0; position: absolute; }
+.interruptor span { position: absolute; inset: 0; background: #cfd1d4; border-radius: 10px; cursor: pointer; transition: background .15s; }
+.interruptor span::after { content: ""; position: absolute; width: 14px; height: 14px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform .15s; }
+.interruptor input:checked + span { background: var(--verde); }
+.interruptor input:checked + span::after { transform: translateX(14px); }
+.interruptor input:focus-visible + span { outline: 2px solid var(--verde); outline-offset: 2px; }
+.interruptor input:disabled + span { opacity: .5; cursor: not-allowed; }
+.tabela-campos td { vertical-align: top; }
+.tabela-campos details summary { cursor: pointer; }
+
+/* Ficha da atleta */
+.ficha-topo { background: #fff; border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; margin-bottom: 20px; }
+.faixa { height: 14px; background: repeating-linear-gradient(-45deg, var(--bordo) 0 18px, #fff 18px 22px, var(--verde) 22px 40px, #fff 40px 44px, var(--grafite) 44px 62px, #fff 62px 66px); }
+.ficha-dados { padding: 20px 22px; }
+.atributos { display: flex; gap: 28px; flex-wrap: wrap; margin: 10px 0 0; font-size: 14px; }
+.atributos dt { color: var(--suave); font-size: 13px; }
+.atributos dd { margin: 0; font-weight: 500; }
+.topo-acoes { display: flex; justify-content: flex-end; margin: -8px 0 12px; }
+.duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.campo.erro input, .campo.erro select { border-color: var(--bordo); background: var(--bordo-tint); }
+.campo input:disabled, .campo select:disabled { background: var(--fundo); border-color: var(--linha); color: var(--texto); opacity: 1; }
+.resp + .resp { border-top: 1px solid var(--linha); padding-top: 14px; }
+.campo-financeiro { justify-content: flex-end; gap: 8px; }
+.campo-financeiro label { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+.campo-financeiro input { accent-color: var(--verde); width: auto; }
+.rodape-form { display: flex; justify-content: flex-end; gap: 10px; align-items: center; position: sticky; bottom: 0; background: var(--fundo); padding: 14px 0; border-top: 1px solid var(--linha); flex-wrap: wrap; }
+.rodape-form .fraco { margin-right: auto; }
+.botao.discreto { border-color: var(--linha); color: var(--grafite); }
+.historico li { padding: 8px 0; border-bottom: 1px solid var(--linha); font-size: 14px; list-style: none; }
+.historico { padding: 0; margin: 0; }
+.historico .mudanca { color: var(--grafite); }
+.filtros { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.filtros input, .filtros select { border: 1px solid var(--linha); border-radius: 4px; padding: 8px 12px; background: #fff; }
+.filtros input[type=search] { flex: 1; min-width: 220px; }
+tbody tr.clicavel { cursor: pointer; }
+tbody tr.clicavel:hover td { background: var(--fundo); }
+td a.linha-link { color: inherit; text-decoration: none; font-weight: 500; }
+td a.linha-link:hover { text-decoration: underline; }
+.botao.perigo { background: var(--bordo); border-color: var(--bordo); color: #fff; }
+.botao.perigo:hover { background: #6f262b; }
+details > summary { cursor: pointer; }

@@ -1,5 +1,5 @@
 /** Resposta de uma ação de formulário: mensagem de erro ou de sucesso. */
-export type EstadoAcao = { erro?: string; ok?: string; vez?: number };
+export type EstadoAcao = { erro?: string; ok?: string; vez?: number; campos?: string[] };
 
 export const ESTADO_INICIAL: EstadoAcao = {};
 

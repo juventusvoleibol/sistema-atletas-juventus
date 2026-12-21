@@ -1,0 +1,208 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { FormAcao } from "@/components/FormAcao";
+import { FormAtleta, type ValoresAtleta } from "@/components/FormAtleta";
+import { rotuloParentesco, SITUACOES } from "@/lib/campos";
+import { carregarApoioFormulario, descreverHistorico, valorParaFormulario } from "@/lib/ficha";
+import { formatarReal, valorParaCampo } from "@/lib/formato";
+import { calcularMensalidade, descreverDesconto, type TipoDesconto } from "@/lib/mensalidade";
+import { formatarCpf } from "@/lib/normalizacao";
+import { criarClienteServidor } from "@/lib/supabase/server";
+import { usuarioAtual } from "@/lib/usuario";
+import { excluirAtletaDefinitivo, salvarAtleta } from "../actions";
+
+/** Ficha da atleta: todos veem; só o admin edita; admin e financeiro veem mensalidade e desconto. */
+export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
+  const usuario = await usuarioAtual();
+  const { id } = await props.params;
+  const busca = await props.searchParams;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const admin = usuario.papel === "admin";
+  const verFinanceiro = admin || usuario.papel === "financeiro";
+
+  const supabase = await criarClienteServidor();
+  const [{ data: atleta }, { data: matriculas }, { data: ligacoes }, { data: resumo }, apoio] = await Promise.all([
+    supabase.from("atletas").select("*").eq("id", id).maybeSingle(),
+    supabase.from("matriculas").select("id, temporada, turma_id, situacao, data_entrada").eq("atleta_id", id).order("temporada", { ascending: false }),
+    supabase.from("atleta_responsaveis").select("parentesco, financeiro, responsaveis(id, nome, cpf, celular, email)").eq("atleta_id", id),
+    supabase.from("vw_atletas").select("nucleo_id, nucleo_nome, turma_nome, categoria_nome, categoria_manual").eq("id", id).maybeSingle(),
+    carregarApoioFormulario(supabase),
+  ]);
+  if (!atleta) notFound();
+  const matricula = matriculas?.[0] ?? null;
+
+  // Dinheiro: só para admin e financeiro (o banco também bloqueia o treinador)
+  type Financeiro = { desconto_tipo: TipoDesconto | null; desconto_valor: number | null; desconto_motivo: string | null };
+  let financeiro = null as Financeiro | null;
+  let preco: number | null = null;
+  if (verFinanceiro) {
+    const { data: f } = await supabase.from("atleta_financeiro").select("desconto_tipo, desconto_valor, desconto_motivo").eq("atleta_id", id).maybeSingle();
+    financeiro = f as Financeiro | null;
+    if (matricula && resumo?.nucleo_id) {
+      const { data: precos } = await supabase.from("precos").select("turma_id, valor")
+        .eq("nucleo_id", resumo.nucleo_id).eq("temporada", matricula.temporada);
+      const p = precos?.find((x) => x.turma_id === matricula.turma_id) ?? precos?.find((x) => !x.turma_id);
+      preco = p?.valor ?? null;
+    }
+  }
+  const mensalidade = calcularMensalidade(preco, financeiro?.desconto_tipo, financeiro?.desconto_valor);
+
+  type Resp = { id: string; nome: string; cpf: string | null; celular: string | null; email: string | null };
+  const responsaveis = (ligacoes ?? [])
+    .map((l) => ({ ...(l.responsaveis as unknown as Resp), parentesco: l.parentesco as string, financeiro: l.financeiro as boolean }))
+    .sort((a, b) => (a.parentesco === "mae" ? -1 : a.parentesco === "pai" && b.parentesco !== "mae" ? -1 : 1));
+
+  // Valores do formulário
+  const campos: Record<string, string> = {};
+  for (const c of apoio.campos) {
+    if (c.local === "atleta") campos[c.chave] = valorParaFormulario(c.chave, (atleta as Record<string, unknown>)[c.chave]);
+    else if (c.local === "matricula" && matricula) campos[c.chave] = valorParaFormulario(c.chave, (matricula as Record<string, unknown>)[c.chave]);
+    else if (c.local === "extra") campos[c.chave] = valorParaFormulario(c.chave, (atleta.dados_extras as Record<string, unknown>)?.[c.chave]);
+  }
+  const valores: ValoresAtleta = {
+    id: atleta.id,
+    campos,
+    nucleoId: resumo?.nucleo_id ?? "",
+    turmaId: matricula?.turma_id ?? "",
+    temporada: matricula?.temporada ?? null,
+    categoriaManualId: atleta.categoria_manual_id ?? "",
+    responsaveis: responsaveis.map((r) => ({
+      id: r.id, nome: r.nome, cpf: formatarCpf(r.cpf), celular: r.celular ?? "", email: r.email ?? "",
+      parentesco: r.parentesco, financeiro: r.financeiro,
+    })),
+    desconto: {
+      tipo: financeiro?.desconto_tipo ?? "",
+      valor: financeiro?.desconto_valor !== null && financeiro?.desconto_valor !== undefined
+        ? (financeiro.desconto_tipo === "percentual" ? String(financeiro.desconto_valor).replace(".", ",") : valorParaCampo(financeiro.desconto_valor))
+        : "",
+      motivo: financeiro?.desconto_motivo ?? "",
+    },
+  };
+  const versao = `${atleta.atualizado_em}-${responsaveis.map((r) => r.id).join()}-${matricula?.turma_id}-${financeiro?.desconto_valor}`;
+
+  // Histórico de alterações (só admin vê; o banco também restringe)
+  let historico: ReturnType<typeof descreverHistorico> = [];
+  if (admin) {
+    const idsResp = responsaveis.map((r) => r.id);
+    const filtro = idsResp.length
+      ? `atleta_id.eq.${id},and(tabela.eq.responsaveis,registro_id.in.(${idsResp.join(",")}))`
+      : `atleta_id.eq.${id}`;
+    const [{ data: linhas }, { data: perfis }] = await Promise.all([
+      supabase.from("auditoria").select("tabela, acao, antes, depois, usuario_id, criado_em").or(filtro).order("criado_em", { ascending: false }).limit(60),
+      supabase.from("perfis").select("id, nome"),
+    ]);
+    historico = descreverHistorico(linhas ?? [], {
+      campos: apoio.campos,
+      turmas: apoio.turmas,
+      categorias: apoio.categorias,
+      perfis: Object.fromEntries((perfis ?? []).map((p) => [p.id, p.nome])),
+      responsaveis: Object.fromEntries(responsaveis.map((r) => [r.id, r.nome])),
+    });
+  }
+
+  const situacao = SITUACOES.find((s) => s.valor === matricula?.situacao)?.rotulo;
+  const financeiroResp = responsaveis.find((r) => r.financeiro);
+
+  return (
+    <>
+      <Link href="/atletas" className="link voltar">Voltar para atletas</Link>
+      {busca.criada && <div className="aviso" role="status">Cadastro criado. Ele já aparece na lista de atletas.</div>}
+      {busca.salvo && <div className="aviso" role="status">Cadastro atualizado. A alteração fica registrada no histórico com seu usuário.</div>}
+
+      <div className="ficha-topo">
+        <div className="faixa" aria-hidden="true" />
+        <div className="ficha-dados">
+          <h1>{atleta.nome}</h1>
+          <dl className="atributos">
+            <div><dt>Núcleo</dt><dd>{resumo?.nucleo_nome ?? "sem matrícula"}</dd></div>
+            <div><dt>Turma</dt><dd>{resumo?.turma_nome ?? "—"}</dd></div>
+            <div><dt>Categoria</dt><dd>{resumo?.categoria_nome ?? "—"}{resumo?.categoria_manual ? " (escolhida à mão)" : ""}</dd></div>
+            <div><dt>Matrícula</dt><dd>{matricula ? `${situacao} ${matricula.temporada}` : "sem matrícula"}</dd></div>
+            {financeiroResp && <div><dt>Responsável financeiro</dt><dd>{financeiroResp.nome} <span className="fraco">({rotuloParentesco(financeiroResp.parentesco).toLowerCase()})</span></dd></div>}
+            {verFinanceiro && (
+              <div>
+                <dt>Mensalidade {matricula?.temporada ?? ""}</dt>
+                <dd>
+                  {formatarReal(mensalidade)}
+                  {financeiro?.desconto_tipo && <span className="fraco"> ({descreverDesconto(financeiro.desconto_tipo, financeiro.desconto_valor)})</span>}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      </div>
+
+      <FormAtleta
+        key={versao}
+        acao={salvarAtleta}
+        novo={false}
+        podeEditar={admin}
+        verFinanceiro={verFinanceiro}
+        campos={apoio.campos}
+        nucleos={apoio.nucleos.some((n) => n.id === valores.nucleoId) || !valores.nucleoId
+          ? apoio.nucleos
+          : [...apoio.nucleos, ...apoio.todosNucleos.filter((n) => n.id === valores.nucleoId)]}
+        turmas={apoio.turmas}
+        categorias={apoio.categorias}
+        categoriaCalculada={resumo?.categoria_manual ? "" : resumo?.categoria_nome ?? ""}
+        temporadas={apoio.temporadas}
+        valores={valores}
+      />
+
+      {verFinanceiro && (
+        <div className="bloco">
+          <h2>Mensalidades</h2>
+          <p className="fraco" style={{ margin: 0 }}>O histórico de cobranças e pagamentos aparece aqui a partir da etapa de mensalidades.</p>
+        </div>
+      )}
+
+      {admin && (
+        <div className="bloco">
+          <details>
+            <summary><h2 style={{ display: "inline" }}>Histórico de alterações</h2> <span className="fraco">({historico.length})</span></summary>
+            {historico.length ? (
+              <ul className="historico">
+                {historico.map((h, i) => (
+                  <li key={i}>
+                    <span className="fraco">{h.quando} · {h.quem}</span> — <b>{h.oQue}</b>
+                    {h.detalhes.map((d, j) => <div key={j} className="mudanca">{d}</div>)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="fraco">Nenhuma alteração registrada desde a carga inicial.</p>
+            )}
+          </details>
+        </div>
+      )}
+
+      {admin && (
+        <div className="bloco">
+          <details>
+            <summary><h2 style={{ display: "inline" }}>Exclusão definitiva (LGPD)</h2></summary>
+            <p>
+              Use só quando a família pedir a exclusão dos dados. Apaga o cadastro, as matrículas, o desconto e as pessoas
+              responsáveis que não estejam ligadas a outra atleta. Os dados pessoais também saem do histórico; fica só o registro
+              de que houve exclusão, quando e por quem. Mensalidades e pagamentos continuam na contabilidade, sem o nome.
+              <b> Não dá para desfazer.</b> Para quem só saiu da escolinha, use a situação “Desligada”.
+            </p>
+            <FormAcao acao={excluirAtletaDefinitivo} rotulo="Excluir definitivamente" classeBotao="botao perigo">
+              <input type="hidden" name="id" value={atleta.id} />
+              <input type="hidden" name="nome" value={atleta.nome} />
+              <div className="campos">
+                <div className="campo l2">
+                  <label htmlFor="lgpd_motivo">Motivo</label>
+                  <input id="lgpd_motivo" name="motivo" placeholder="Ex.: pedido da mãe por e-mail em 10/03/2027" />
+                </div>
+                <div className="campo l2">
+                  <label htmlFor="lgpd_confirmacao">Para confirmar, digite o nome completo da atleta</label>
+                  <input id="lgpd_confirmacao" name="confirmacao" autoComplete="off" />
+                </div>
+              </div>
+            </FormAcao>
+          </details>
+        </div>
+      )}
+    </>
+  );
+}
