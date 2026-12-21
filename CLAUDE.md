@@ -600,4 +600,5 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Nova temporada: copia meses cobrados e vencimento da anterior e, opcionalmente, os preços (depois ajustáveis).
 - Categorias ordenadas pela idade máxima; a faixa e os anos de nascimento são mostrados para a temporada mais recente.
 - O treinador de cada turma é escolhido entre os usuários com perfil "treinador" (cadastro de usuários fica para etapa posterior).
+- **Ajustes pedidos pelo dono depois da etapa 3:** o Pré mirim do competitivo virou **núcleo próprio** ("Competitivo pré mirim", sigla CPM, R$ 95 em 2027), em vez de preço especial de turma; a tela não mostra mais preço especial por turma (o banco ainda permite, se voltar a ser preciso). A **temporada 2026 saiu** (o sistema começa em 2027); a administração mostra só a temporada atual e as futuras. Textos explicativos enxugados.
 

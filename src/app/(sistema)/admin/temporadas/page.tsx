@@ -1,5 +1,5 @@
 import { FormAcao } from "@/components/FormAcao";
-import { descreverMeses, MESES_CURTOS } from "@/lib/formato";
+import { anoAtual, descreverMeses, MESES_CURTOS } from "@/lib/formato";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
 import { criarTemporada, salvarTemporada } from "../actions";
@@ -8,15 +8,12 @@ import { criarTemporada, salvarTemporada } from "../actions";
 export default async function Temporadas() {
   await exigirPapel(["admin"]);
   const supabase = await criarClienteServidor();
-  const { data: temporadas } = await supabase.from("temporadas").select("ano, meses_cobrados, dia_vencimento").order("ano", { ascending: false });
+  const { data: temporadas } = await supabase.from("temporadas").select("ano, meses_cobrados, dia_vencimento").gte("ano", anoAtual()).order("ano", { ascending: false });
   const ultima = temporadas?.[0]?.ano as number | undefined;
   const proxima = (ultima ?? new Date().getFullYear()) + 1;
 
   return (
     <>
-      <p className="fraco" style={{ marginTop: 0 }}>
-        A temporada vira em janeiro. Cada temporada tem seus preços (em “Núcleos e preços”), os meses em que há mensalidade e o dia de vencimento dos boletos.
-      </p>
       {(temporadas ?? []).map((t) => (
         <div className="bloco" key={t.ano}>
           <h2>Temporada {t.ano}</h2>

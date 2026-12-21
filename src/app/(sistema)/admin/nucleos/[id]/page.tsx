@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FormAcao } from "@/components/FormAcao";
-import { formatarReal, valorParaCampo } from "@/lib/formato";
+import { anoAtual, valorParaCampo } from "@/lib/formato";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
 import { criarTurma, moverTurma, salvarNucleo, salvarPrecos, salvarTurma } from "../../actions";
@@ -26,7 +26,7 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
       supabase.from("nucleos").select("id, sigla, nome, ativo").eq("id", id).maybeSingle(),
       supabase.from("turmas").select("id, nome, naipe, ativo").eq("nucleo_id", id).order("ordem").order("nome"),
       supabase.from("precos").select("turma_id, temporada, valor").eq("nucleo_id", id),
-      supabase.from("temporadas").select("ano").order("ano"),
+      supabase.from("temporadas").select("ano").gte("ano", anoAtual()).order("ano"),
       supabase.from("perfis").select("id, nome").eq("papel", "treinador").eq("ativo", true).order("nome"),
       supabase.from("turma_treinadores").select("turma_id, perfil_id"),
     ]);
@@ -68,7 +68,7 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
       <div className="bloco">
         <h2>Mensalidade por temporada</h2>
         <p className="fraco" style={{ marginTop: -6 }}>
-          Vale para todas as turmas do núcleo, menos as que tiverem preço especial (abaixo). Deixe em branco para “a definir”: sem preço, não há cobrança.
+          Vale para todas as turmas do núcleo. Em branco = “a definir”: sem preço, não há cobrança.
         </p>
         <FormAcao acao={salvarPrecos} rotulo="Salvar mensalidades">
           <input type="hidden" name="nucleo_id" value={nucleo.id} />
@@ -130,14 +130,6 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
                       <option value="nao">Arquivada</option>
                     </select>
                   </div>
-                  {anos.map((ano) => (
-                    <div className="campo" key={ano}>
-                      <label htmlFor={`preco_${t.id}_${ano}`}>Preço especial {ano} <span className="opc">(opcional)</span></label>
-                      <input id={`preco_${t.id}_${ano}`} name={`preco_${ano}`} inputMode="decimal"
-                        placeholder={`núcleo: ${formatarReal(preco(ano, null)?.valor ?? null)}`}
-                        defaultValue={valorParaCampo(preco(ano, t.id)?.valor)} />
-                    </div>
-                  ))}
                 </div>
                 <p className="legenda-campos">Treinadores</p>
                 {(treinadores ?? []).length ? (
@@ -155,9 +147,7 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
             </div>
           );
         })}
-        <p className="fraco" style={{ margin: "4px 0 0" }}>
-          Preço especial em branco: a turma paga o valor do núcleo. Turma arquivada some das listas de escolha, mas o histórico continua guardado.
-        </p>
+        <p className="fraco" style={{ margin: "4px 0 0" }}>Turma arquivada some das listas de escolha, mas o histórico continua guardado.</p>
       </div>
 
       <div className="bloco">

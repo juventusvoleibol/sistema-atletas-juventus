@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FormAcao } from "@/components/FormAcao";
-import { formatarReal } from "@/lib/formato";
+import { anoAtual, formatarReal } from "@/lib/formato";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
 import { criarNucleo, moverNucleo } from "./actions";
@@ -15,7 +15,7 @@ export default async function NucleosEPrecos() {
     supabase.from("nucleos").select("id, sigla, nome, ativo").order("ordem").order("nome"),
     supabase.from("turmas").select("id, nucleo_id, nome, ativo").order("ordem").order("nome"),
     supabase.from("precos").select("nucleo_id, turma_id, temporada, valor"),
-    supabase.from("temporadas").select("ano").order("ano"),
+    supabase.from("temporadas").select("ano").gte("ano", anoAtual()).order("ano"),
   ]);
   const anos = (temporadas ?? []).map((t) => t.ano as number);
   const listaPrecos = (precos ?? []) as Preco[];
@@ -78,10 +78,7 @@ export default async function NucleosEPrecos() {
             ))}
           </tbody>
         </table>
-        <p className="fraco" style={{ margin: "12px 0 0" }}>
-          A mensalidade de cada atleta vem desta tabela, pelo núcleo da turma e pela temporada do mês cobrado.
-          O cadastro da atleta guarda só descontos e bolsas. “A definir” não gera cobrança.
-        </p>
+        <p className="fraco" style={{ margin: "12px 0 0" }}>A mensalidade de cada atleta vem desta tabela, pelo núcleo da turma.</p>
       </div>
 
       <div className="bloco">

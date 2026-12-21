@@ -54,3 +54,8 @@ export function descreverMeses(meses: number[]): string {
 }
 
 export const MESES_CURTOS = NOMES_MESES;
+
+/** Ano corrente no fuso do clube (America/Sao_Paulo). */
+export function anoAtual(): number {
+  return Number(new Intl.DateTimeFormat("en", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date()));
+}

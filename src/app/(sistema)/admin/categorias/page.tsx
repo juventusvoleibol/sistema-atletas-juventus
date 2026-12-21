@@ -7,18 +7,13 @@ import { criarCategoria, excluirCategoria, salvarCategoria } from "../actions";
 export default async function Categorias() {
   await exigirPapel(["admin"]);
   const supabase = await criarClienteServidor();
-  const [{ data: categorias }, { data: temporadas }] = await Promise.all([
-    supabase.from("regras_categoria").select("id, nome, idade_max").order("idade_max"),
-    supabase.from("temporadas").select("ano").order("ano", { ascending: false }).limit(1),
-  ]);
-  const ano = (temporadas?.[0]?.ano as number | undefined) ?? new Date().getFullYear();
+  const { data: categorias } = await supabase.from("regras_categoria").select("id, nome, idade_max").order("idade_max");
 
   return (
     <>
       <div className="bloco rolagem">
         <p className="fraco" style={{ marginTop: 0 }}>
-          A categoria é calculada pela <b>idade que a atleta completa no ano da temporada</b>. Cada atleta fica na primeira
-          categoria cuja idade máxima a comporta. Na ficha da atleta dá para trocar a categoria à mão.
+          A categoria é calculada pela <b>idade que a atleta completa no ano da temporada</b>.
         </p>
         <table>
           <thead>
@@ -26,7 +21,6 @@ export default async function Categorias() {
               <th>Categoria</th>
               <th>Idade máxima</th>
               <th className="ocultar-movel">Faixa de idade</th>
-              <th className="ocultar-movel">Ano de nascimento em {ano}</th>
               <th><span className="visualmente-oculto">Ações</span></th>
             </tr>
           </thead>
@@ -44,7 +38,6 @@ export default async function Categorias() {
                     </FormAcao>
                   </td>
                   <td className="ocultar-movel">{min === null ? `até ${max} anos` : min === max ? `${max} anos` : `${min} a ${max} anos`}</td>
-                  <td className="ocultar-movel fraco">{min === null ? `${ano - max} ou depois` : min === max ? `${ano - max}` : `${ano - max} a ${ano - min}`}</td>
                   <td>
                     <FormAcao acao={excluirCategoria} rotulo="Excluir" classeBotao="link perigo"
                       confirmar={`Excluir a categoria "${c.nome}"? Atletas com essa categoria escolhida à mão voltam para o cálculo automático.`}>

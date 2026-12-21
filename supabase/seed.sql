@@ -45,7 +45,6 @@ $$;
 -- Temporadas: cobrança de janeiro a dezembro, vencimento no dia 10
 -- ---------------------------------------------------------------------
 insert into public.temporadas (ano, meses_cobrados, dia_vencimento) values
-  (2026, '{1,2,3,4,5,6,7,8,9,10,11,12}', 10),
   (2027, '{1,2,3,4,5,6,7,8,9,10,11,12}', 10);
 
 -- ---------------------------------------------------------------------
@@ -58,7 +57,8 @@ insert into public.nucleos (sigla, nome, ordem) values
   ('COTEU', 'Colégio Teutônia',       4),
   ('APDL',  'APDL formativo',         5),
   ('CF',    'Competitivo feminino',   6),
-  ('CM',    'Competitivo masculino',  7);
+  ('CPM',   'Competitivo pré mirim',  7),
+  ('CM',    'Competitivo masculino',  8);
 
 insert into public.turmas (nucleo_id, nome, naipe, ordem)
 select n.id, t.nome, t.naipe::public.naipe_turma, t.ordem
@@ -71,7 +71,7 @@ from (values
   ('GA', 'Infantil/infanto feminino', 'feminino', 4),
   ('COTEU', 'Mini/mirim', 'feminino', 1),
   ('APDL', 'Mirim manhã', 'feminino', 1), ('APDL', 'Mini manhã', 'feminino', 2), ('APDL', 'Mini tarde', 'feminino', 3),
-  ('CF', 'Pré mirim', 'feminino', 1), ('CF', 'Mirim A', 'feminino', 2), ('CF', 'Mirim B', 'feminino', 3),
+  ('CPM', 'Pré mirim', 'feminino', 1), ('CF', 'Mirim A', 'feminino', 2), ('CF', 'Mirim B', 'feminino', 3),
   ('CF', 'Infantil A (G2)', 'feminino', 4), ('CF', 'Infantil B (G1)', 'feminino', 5), ('CF', 'Infanto', 'feminino', 6),
   ('CM', 'Mirim masculino', 'masculino', 1), ('CM', 'Infantil masculino', 'masculino', 2)
 ) as t(sigla, nome, naipe, ordem)
@@ -81,23 +81,17 @@ join public.nucleos n on n.sigla = t.sigla;
 insert into public.precos (nucleo_id, temporada, valor)
 select n.id, p.temporada, p.valor
 from (values
-  ('CMB', 2026, 165.00), ('CMB', 2027, 185.00),
-  ('CML', 2026, 110.00), ('CML', 2027, 125.00),
-  ('GA', 2026, 130.00), ('GA', 2027, 145.00),
-  ('COTEU', 2026, 80.00), ('COTEU', 2027, 95.00),
-  ('APDL', 2026, 80.00), ('APDL', 2027, 95.00),
-  ('CF', 2026, 120.00), ('CF', 2027, 135.00),
-  ('CM', 2026, 85.00), ('CM', 2027, 95.00)
+  ('CMB', 2027, 185.00),
+  ('CML', 2027, 125.00),
+  ('GA', 2027, 145.00),
+  ('COTEU', 2027, 95.00),
+  ('APDL', 2027, 95.00),
+  ('CF', 2027, 135.00),
+  ('CPM', 2027, 95.00),
+  ('CM', 2027, 95.00)
 ) as p(sigla, temporada, valor)
 join public.nucleos n on n.sigla = p.sigla;
 
--- Exceção por turma: Pré mirim do Competitivo feminino
-insert into public.precos (nucleo_id, turma_id, temporada, valor)
-select t.nucleo_id, t.id, p.temporada, p.valor
-from (values (2026, 85.00), (2027, 95.00)) as p(temporada, valor)
-cross join public.turmas t
-join public.nucleos n on n.id = t.nucleo_id
-where n.sigla = 'CF' and t.nome = 'Pré mirim';
 
 -- ---------------------------------------------------------------------
 -- Categorias (idade que completa no ano da temporada)
@@ -188,7 +182,7 @@ begin
       ('Mallmann',  'Rosane',    'Jorge',     'mae', '[["Sofia","CF","Mirim A",2014]]'),
       ('Kich',      'Patrícia',  'Fábio',     'pai', '[["Beatriz","CF","Mirim B",2014]]'),
       ('Bohnen',    'Elisa',     'Marcos',    'mae', '[["Valentina","CF","Mirim B",2014]]'),
-      ('Weber',     'Simone',    'Paulo',     'pai', '[["Isadora","CF","Infantil A (G2)",2011],["Helena","CF","Pré mirim",2015]]'),
+      ('Weber',     'Simone',    'Paulo',     'pai', '[["Isadora","CF","Infantil A (G2)",2011],["Helena","CPM","Pré mirim",2015]]'),
       ('Lermen',    'Tânia',     'Jair',      'pai', '[["Giovana","CF","Infantil B (G1)",2012]]'),
       ('Eckert',    'Daniela',   'Renato',    'mae', '[["Luísa","CF","Infanto",2009]]'),
       ('Spohr',     'Juliana',   'André',     'mae', '[["Pedro","CM","Mirim masculino",2013]]'),
@@ -205,7 +199,7 @@ begin
       ('Arnt',      'Viviane',   'Gilberto',  'mae', '[["Gabriela","APDL","Mirim manhã",2014],["Marina","APDL","Mini tarde",2016]]'),
       ('Petry',     'Sandra',    'Roberto',   'pai', '[["Heloísa","CMB","Pré mirim",2015]]'),
       ('Fontana',   'Adriana',   'Cláudio',   'pai', '[["Bianca","CMB","Mini manhã",2018]]'),
-      ('Krause',    'Vera',      'Otto',      'mae', '[["Lia","CF","Pré mirim",2015]]'),
+      ('Krause',    'Vera',      'Otto',      'mae', '[["Lia","CPM","Pré mirim",2015]]'),
       ('Wagner',    'Denise',    'Alberto',   'mae', '[["Carolina","CF","Infanto",2010]]'),
       ('Costa',     'Neiva',     'João',      'mae', '[["Bruno","GA","Mirim/infantil masculino",2012],["Carla","GA","Infantil/infanto feminino",2010]]'),
       ('Silva',     'Maria',     'José',      'mae', '[["Ana","CMB","Mini baby",2019]]'),
@@ -273,16 +267,12 @@ begin
         values (v_atleta, v_avo, 'avó', true);
       end if;
 
-      -- Matrícula 2026 (algumas afastadas ou desligadas)
-      insert into public.matriculas (atleta_id, temporada, turma_id, situacao, data_entrada)
-      values (v_atleta, 2026, v_turma,
-              case v_seq when 7 then 'afastada' when 13 then 'desligada' else 'ativa' end::public.situacao_matricula,
-              '2026-02-01');
-
-      -- Matrícula 2027: quase todas renovaram (3 não renovaram)
-      if v_seq not in (13, 21, 33) then
+      -- Matrícula 2027 (uma afastada, uma desligada; 2 atletas ainda sem matrícula)
+      if v_seq not in (21, 33) then
         insert into public.matriculas (atleta_id, temporada, turma_id, situacao, data_entrada)
-        values (v_atleta, 2027, v_turma, 'ativa', '2026-12-15');
+        values (v_atleta, 2027, v_turma,
+                case v_seq when 7 then 'afastada' when 13 then 'desligada' else 'ativa' end::public.situacao_matricula,
+                '2026-12-15');
       end if;
     end loop;
   end loop;
