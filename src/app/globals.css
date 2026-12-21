@@ -201,9 +201,12 @@ td .acoes-form { flex-wrap: nowrap; }
 .historico li { padding: 8px 0; border-bottom: 1px solid var(--linha); font-size: 14px; list-style: none; }
 .historico { padding: 0; margin: 0; }
 .historico .mudanca { color: var(--grafite); }
-.filtros { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.filtros { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: nowrap; align-items: center; }
 .filtros input, .filtros select { border: 1px solid var(--linha); border-radius: 4px; padding: 8px 12px; background: #fff; }
-.filtros input[type=search] { flex: 1; min-width: 220px; }
+.filtros input[type=search] { flex: 1 1 160px; min-width: 120px; }
+.filtros select { flex: 0 1 auto; min-width: 0; max-width: 175px; padding-right: 6px; }
+.filtros .botao { flex: none; }
+@media (max-width: 860px) { .filtros { flex-wrap: wrap; } .filtros select, .filtros input[type=search] { flex: 1 1 45%; } }
 tbody tr.clicavel { cursor: pointer; }
 tbody tr.clicavel:hover td { background: var(--fundo); }
 td a.linha-link { color: inherit; text-decoration: none; font-weight: 500; }

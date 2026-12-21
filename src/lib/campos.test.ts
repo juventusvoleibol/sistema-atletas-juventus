@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { campoValeParaNucleo, chaveDoRotulo, lerValorCampo, type TipoCampo } from "./campos";
+import { campoValeParaNucleo, categoriaPelaIdade, chaveDoRotulo, lerValorCampo, type TipoCampo } from "./campos";
 
 const campo = (tipo: TipoCampo, extra: object = {}) => ({ chave: "x", rotulo: "Campo", tipo, opcoes: null, ...extra });
 
@@ -34,5 +34,15 @@ describe("escopo por núcleo", () => {
     expect(campoValeParaNucleo({ nucleos_ids: null }, "a")).toBe(true);
     expect(campoValeParaNucleo({ nucleos_ids: ["b"] }, "a")).toBe(false);
     expect(campoValeParaNucleo({ nucleos_ids: ["a"] }, "a")).toBe(true);
+  });
+});
+
+describe("categoria pela idade", () => {
+  const cats = [{ id: "mini", idade_max: 11 }, { id: "pre", idade_max: 12 }, { id: "mirim", idade_max: 14 }, { id: "infantil", idade_max: 16 }, { id: "infanto", idade_max: 19 }];
+  it("usa a idade que completa no ano", () => {
+    expect(categoriaPelaIdade("2013-12-31", 2027, cats)?.id).toBe("mirim");
+    expect(categoriaPelaIdade("2015-01-01", 2027, cats)?.id).toBe("pre");
+    expect(categoriaPelaIdade("2018-05-05", 2027, cats)?.id).toBe("mini");
+    expect(categoriaPelaIdade("2000-01-01", 2027, cats)).toBeNull();
   });
 });

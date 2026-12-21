@@ -1,7 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
-import { campoValeParaNucleo, PARENTESCOS, type CampoDefinicao } from "@/lib/campos";
+import { campoValeParaNucleo, categoriaPelaIdade, PARENTESCOS, type CampoDefinicao } from "@/lib/campos";
 import { ESTADO_INICIAL, type EstadoAcao } from "@/lib/estado-acao";
 import { TIPOS_DESCONTO } from "@/lib/mensalidade";
 
@@ -34,8 +34,7 @@ type Props = {
   campos: CampoDefinicao[];
   nucleos: { id: string; nome: string }[];
   turmas: { id: string; nome: string; nucleo_id: string; ativo: boolean }[];
-  categorias: { id: string; nome: string }[];
-  categoriaCalculada: string;
+  categorias: { id: string; nome: string; idade_max: number }[];
   temporadas: number[];
   valores: ValoresAtleta;
 };
@@ -44,7 +43,7 @@ const RESP_VAZIO: RespForm = { id: null, nome: "", cpf: "", celular: "", email: 
 
 /** Formulário da ficha da atleta (ver, editar e cadastrar), gerado a partir dos campos configurados. */
 export function FormAtleta(props: Props) {
-  const { acao, novo, podeEditar, verFinanceiro, campos, nucleos, turmas, categorias, categoriaCalculada, temporadas, valores } = props;
+  const { acao, novo, podeEditar, verFinanceiro, campos, nucleos, turmas, categorias, temporadas, valores } = props;
   const [estado, executar, enviando] = useActionState(acao, ESTADO_INICIAL);
   const [editando, setEditando] = useState(novo);
   const [versao, setVersao] = useState(0);
@@ -54,6 +53,21 @@ export function FormAtleta(props: Props) {
       .map((r, k) => ({ ...r, k })),
   );
   const [proximaChave, setProximaChave] = useState(100);
+  // Categoria: a da idade é a padrão; escolher outra pede confirmação
+  const [nascimento, setNascimento] = useState(valores.campos.data_nascimento ?? "");
+  const [temporadaSel, setTemporadaSel] = useState(valores.temporada ?? temporadas[0] ?? null);
+  const [categoriaEscolhida, setCategoriaEscolhida] = useState(valores.categoriaManualId);
+  const pelaIdade = categoriaPelaIdade(nascimento, temporadaSel, categorias);
+  const categoriaMostrada = categoriaEscolhida || pelaIdade?.id || "";
+
+  function escolherCategoria(id: string) {
+    if (!id || id === pelaIdade?.id) { setCategoriaEscolhida(""); return; }
+    const nome = categorias.find((c) => c.id === id)?.nome;
+    const aviso = pelaIdade
+      ? `A categoria "${nome}" não corresponde à idade da atleta (pela idade seria "${pelaIdade.nome}"). Tem certeza?`
+      : `A categoria "${nome}" não corresponde à idade da atleta. Tem certeza?`;
+    if (window.confirm(aviso)) setCategoriaEscolhida(id);
+  }
 
   // Depois de salvar, a página recarrega a ficha (e este formulário volta ao modo de leitura)
   const ativo = podeEditar && editando;
@@ -68,6 +82,8 @@ export function FormAtleta(props: Props) {
     setEditando(false);
     setNucleoId(valores.nucleoId);
     setResps(valores.responsaveis.map((r, k) => ({ ...r, k })));
+    setNascimento(valores.campos.data_nascimento ?? "");
+    setCategoriaEscolhida(valores.categoriaManualId);
     setVersao((v) => v + 1); // recria os campos com os valores salvos
   }
 
@@ -127,6 +143,11 @@ export function FormAtleta(props: Props) {
     <form
       key={versao}
       noValidate
+      onChange={(e) => {
+        const alvo = e.target as unknown as HTMLInputElement;
+        if (alvo.name === "campo_data_nascimento") setNascimento(alvo.value);
+        if (alvo.name === "temporada") setTemporadaSel(Number(alvo.value));
+      }}
       onSubmit={(e) => {
         e.preventDefault();
         const dados = new FormData(e.currentTarget);
@@ -161,10 +182,11 @@ export function FormAtleta(props: Props) {
             )}
           </div>
           <div className="campo">
-            <label htmlFor="categoria_manual">Categoria</label>
-            <select id="categoria_manual" name="categoria_manual" defaultValue={valores.categoriaManualId} disabled={dis}>
-              <option value="">Automática ({categoriaCalculada || "pela idade"})</option>
-              {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome} (escolhida à mão)</option>)}
+            <label htmlFor="categoria_sel">Categoria</label>
+            <input type="hidden" name="categoria_manual" value={categoriaEscolhida} />
+            <select id="categoria_sel" value={categoriaMostrada} disabled={dis} onChange={(e) => escolherCategoria(e.target.value)}>
+              {!categoriaMostrada && <option value="">—</option>}
+              {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
           </div>
         </div>

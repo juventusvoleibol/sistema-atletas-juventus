@@ -69,13 +69,13 @@ export default async function Atletas(props: PageProps<"/atletas">) {
       {busca.excluida && <div className="aviso" role="status">Cadastro excluído definitivamente. Ficou registrado no histórico que houve exclusão, quando e por quem.</div>}
 
       <form className="filtros" role="search">
-        <input type="search" name="q" defaultValue={q} placeholder="Buscar por nome, CPF ou responsável" aria-label="Buscar" />
+        <input type="search" name="q" defaultValue={q} placeholder="Nome, CPF ou responsável" aria-label="Buscar" />
         <select name="nucleo" defaultValue={nucleo} aria-label="Núcleo">
-          <option value="">Todos os núcleos</option>
+          <option value="">Núcleo (todos)</option>
           {(nucleos ?? []).map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}
         </select>
         <select name="turma" defaultValue={turma} aria-label="Turma">
-          <option value="">Todas as turmas</option>
+          <option value="">Turma (todas)</option>
           {(nucleos ?? []).map((n) => (
             <optgroup key={n.id} label={n.nome}>
               {ordenarTurmas((turmas ?? []).filter((t) => t.nucleo_id === n.id)).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
@@ -83,11 +83,11 @@ export default async function Atletas(props: PageProps<"/atletas">) {
           ))}
         </select>
         <select name="categoria" defaultValue={categoria} aria-label="Categoria">
-          <option value="">Todas as categorias</option>
+          <option value="">Categoria (todas)</option>
           {(categorias ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
         </select>
         <select name="situacao" defaultValue={situacao} aria-label="Situação">
-          <option value="">Todas as situações</option>
+          <option value="">Situação (todas)</option>
           {SITUACOES.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
           <option value="sem">Sem matrícula</option>
         </select>

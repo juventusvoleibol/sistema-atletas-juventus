@@ -116,7 +116,7 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
           <dl className="atributos">
             <div><dt>Núcleo</dt><dd>{resumo?.nucleo_nome ?? "sem matrícula"}</dd></div>
             <div><dt>Turma</dt><dd>{resumo?.turma_nome ?? "—"}</dd></div>
-            <div><dt>Categoria</dt><dd>{resumo?.categoria_nome ?? "—"}{resumo?.categoria_manual ? " (escolhida à mão)" : ""}</dd></div>
+            <div><dt>Categoria</dt><dd>{resumo?.categoria_nome ?? "—"}</dd></div>
             <div><dt>Matrícula</dt><dd>{matricula ? `${situacao} ${matricula.temporada}` : "sem matrícula"}</dd></div>
             {financeiroResp && <div><dt>Responsável financeiro</dt><dd>{financeiroResp.nome} <span className="fraco">({rotuloParentesco(financeiroResp.parentesco).toLowerCase()})</span></dd></div>}
             {verFinanceiro && (
@@ -144,7 +144,6 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
           : [...apoio.nucleos, ...apoio.todosNucleos.filter((n) => n.id === valores.nucleoId)]}
         turmas={apoio.turmas}
         categorias={apoio.categorias}
-        categoriaCalculada={resumo?.categoria_manual ? "" : resumo?.categoria_nome ?? ""}
         temporadas={apoio.temporadas}
         valores={valores}
       />

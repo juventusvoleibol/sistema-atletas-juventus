@@ -30,7 +30,6 @@ export default async function NovaAtleta() {
         nucleos={apoio.nucleos}
         turmas={apoio.turmas}
         categorias={apoio.categorias}
-        categoriaCalculada=""
         temporadas={apoio.temporadas}
         valores={{
           id: null,

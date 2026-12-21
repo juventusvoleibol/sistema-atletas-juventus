@@ -118,3 +118,14 @@ export function lerValorCampo(campo: Pick<CampoDefinicao, "chave" | "tipo" | "op
       return { valor: texto };
   }
 }
+
+/** Categoria pela idade que a atleta completa no ano da temporada (mesma regra do banco). */
+export function categoriaPelaIdade<T extends { id: string; idade_max: number }>(
+  nascimentoIso: string | null | undefined,
+  temporada: number | null | undefined,
+  categorias: T[],
+): T | null {
+  if (!nascimentoIso || !/^\d{4}-/.test(nascimentoIso) || !temporada) return null;
+  const idade = temporada - Number(nascimentoIso.slice(0, 4));
+  return [...categorias].sort((a, b) => a.idade_max - b.idade_max).find((c) => idade <= c.idade_max) ?? null;
+}

@@ -12,7 +12,7 @@ export async function carregarApoioFormulario(supabase: Cliente) {
     supabase.from("campos_definicao").select("*").order("ordem").order("rotulo"),
     supabase.from("nucleos").select("id, nome, ativo").order("nome"),
     supabase.from("turmas").select("id, nome, nucleo_id, ativo"),
-    supabase.from("regras_categoria").select("id, nome").order("idade_max", { ascending: false }),
+    supabase.from("regras_categoria").select("id, nome, idade_max").order("idade_max", { ascending: false }),
     supabase.from("temporadas").select("ano").gte("ano", anoAtual()).order("ano"),
   ]);
   return {
@@ -20,7 +20,7 @@ export async function carregarApoioFormulario(supabase: Cliente) {
     nucleos: (nucleos ?? []).filter((n) => n.ativo).map((n) => ({ id: n.id as string, nome: n.nome as string })),
     todosNucleos: (nucleos ?? []) as { id: string; nome: string; ativo: boolean }[],
     turmas: ordenarTurmas((turmas ?? []) as { id: string; nome: string; nucleo_id: string; ativo: boolean }[]),
-    categorias: (categorias ?? []) as { id: string; nome: string }[],
+    categorias: (categorias ?? []) as { id: string; nome: string; idade_max: number }[],
     temporadas: (temporadas ?? []).map((t) => t.ano as number),
   };
 }
