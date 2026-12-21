@@ -14,6 +14,8 @@ type Props = {
   limparAoSalvar?: boolean;
   classeBotao?: string;
   className?: string;
+  /** id do formulário: campos fora dele (ex.: em outras células da tabela) se ligam com form="id" */
+  id?: string;
 };
 
 /**
@@ -29,6 +31,7 @@ export function FormAcao({
   limparAoSalvar,
   classeBotao = "botao principal",
   className,
+  id,
 }: Props) {
   const [estado, executar, enviando] = useActionState(acao, ESTADO_INICIAL);
   const form = useRef<HTMLFormElement>(null);
@@ -40,6 +43,7 @@ export function FormAcao({
   return (
     <form
       ref={form}
+      id={id}
       className={className}
       noValidate
       onSubmit={(e) => {

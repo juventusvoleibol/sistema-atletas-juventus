@@ -20,6 +20,7 @@ export default async function Categorias() {
             <tr>
               <th>Categoria</th>
               <th>Idade máxima</th>
+              <th><span className="visualmente-oculto">Salvar</span></th>
               <th className="ocultar-movel">Faixa de idade</th>
               <th><span className="visualmente-oculto">Ações</span></th>
             </tr>
@@ -30,11 +31,15 @@ export default async function Categorias() {
               const max = c.idade_max as number;
               return (
                 <tr key={c.id}>
-                  <td colSpan={2}>
-                    <FormAcao acao={salvarCategoria} rotulo="Salvar" classeBotao="botao pequeno" className="linha-acoes">
+                  <td>
+                    <input form={`cat-${c.id}`} name="nome" defaultValue={c.nome} aria-label="Nome da categoria" className="entrada-curta" />
+                  </td>
+                  <td>
+                    <input form={`cat-${c.id}`} name="idade_max" defaultValue={max} inputMode="numeric" aria-label={`Idade máxima de ${c.nome}`} className="entrada-numero" />
+                  </td>
+                  <td>
+                    <FormAcao id={`cat-${c.id}`} acao={salvarCategoria} rotulo="Salvar" classeBotao="botao pequeno">
                       <input type="hidden" name="id" value={c.id} />
-                      <input name="nome" defaultValue={c.nome} aria-label="Nome da categoria" className="entrada-curta" />
-                      <input name="idade_max" defaultValue={max} inputMode="numeric" aria-label={`Idade máxima de ${c.nome}`} className="entrada-numero" />
                     </FormAcao>
                   </td>
                   <td className="ocultar-movel">{min === null ? `até ${max} anos` : min === max ? `${max} anos` : `${min} a ${max} anos`}</td>
