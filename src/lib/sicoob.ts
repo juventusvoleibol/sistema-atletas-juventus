@@ -172,25 +172,24 @@ function novoGrupo(codigo: number | null, titulo: string): GrupoLido {
   return { codigo, titulo, classificacao: classificarGrupo(codigo, titulo), boletos: [], totalValor: null, totalRegistros: null };
 }
 
-/** Lê "Período: 01/12/2026 a 15/12/2026" e outras informações do cabeçalho. */
+const RE_ROTULOS = /(Cedente|Tipo (?:de )?Consulta|Data Inicial|Data Final|Conta Corrente|C[óo]d(?:igo)?\.? (?:do )?Contrato|Per[íi]odo)\s*:/gi;
+const NOMES_ROTULOS: [RegExp, string][] = [
+  [/^CEDENTE/, "Cedente"], [/^TIPO/, "Tipo de consulta"], [/^CONTA/, "Conta corrente"], [/CONTRATO/, "Contrato"],
+];
+
+/** Lê o cabeçalho ("Cedente: …", "Data Inicial: 30/11/2026", "Data Final: …", "Período: … a …"). */
 function lerCabecalho(linhaTexto: string, rel: RelatorioLido) {
-  const n = normalizar(linhaTexto);
-  const datas = linhaTexto.match(/\d{2}\/\d{2}\/\d{4}/g) ?? [];
-  if (/PERIODO|DATA INICIAL/.test(n) && datas.length >= 2 && !rel.periodoIni) {
-    rel.periodoIni = lerDataRelatorio(datas[0]);
-    rel.periodoFim = lerDataRelatorio(datas[1]);
-  }
-  for (const [chave, re] of [
-    ["Tipo de consulta", /TIPO DE CONSULTA\s*:?\s*(.+)/i],
-    ["Conta corrente", /CONTA CORRENTE\s*:?\s*(.+)/i],
-    ["Cedente", /CEDENTE\s*:?\s*(.+)/i],
-    ["Contrato", /CONTRATO\s*:?\s*(.+)/i],
-  ] as [string, RegExp][]) {
-    const m = re.exec(normalizar(linhaTexto));
-    if (m && !rel.cabecalho[chave]) {
-      // pega o trecho original (com acentos) na mesma posição aproximada
-      const pos = linhaTexto.length - m[1].length;
-      rel.cabecalho[chave] = linhaTexto.slice(Math.max(0, pos)).trim();
+  const partes = linhaTexto.split(RE_ROTULOS);
+  for (let i = 1; i < partes.length; i += 2) {
+    const rotulo = normalizar(partes[i]);
+    const valor = (partes[i + 1] ?? "").trim();
+    const datas = valor.match(/\d{2}\/\d{2}\/\d{4}/g) ?? [];
+    if (rotulo === "DATA INICIAL" && datas[0]) rel.periodoIni ??= lerDataRelatorio(datas[0]);
+    else if (rotulo === "DATA FINAL" && datas[0]) rel.periodoFim ??= lerDataRelatorio(datas[0]);
+    else if (/^PERIODO/.test(rotulo) && datas.length >= 2) { rel.periodoIni ??= lerDataRelatorio(datas[0]); rel.periodoFim ??= lerDataRelatorio(datas[1]); }
+    else {
+      const nome = NOMES_ROTULOS.find(([re]) => re.test(rotulo))?.[1];
+      if (nome && valor && !rel.cabecalho[nome]) rel.cabecalho[nome] = valor;
     }
   }
 }
@@ -304,16 +303,25 @@ function tipoDoItem(t: string): Tipo {
 
 /**
  * Lê o relatório em PDF. A ordem dos pedaços de texto muda de uma linha para outra,
- * então cada valor é ligado à coluna pela posição na página (x), usando a linha de títulos.
+ * então cada valor é ligado à coluna pela posição na página (x), usando a linha de títulos
+ * (que se repete em cada grupo e pode ocupar duas ou três alturas: "Dt. Limite / Pgto").
+ * O sacado longo quebra em duas linhas, acima e abaixo da altura dos números: esses pedaços
+ * são juntados ao boleto mais próximo.
  * Sem linha de títulos, usa o tipo do valor (data, dinheiro, número) e a ordem da esquerda para a direita.
  */
 export function lerPdfSicoob(linhas: LinhaPdf[]): RelatorioLido {
   const rel: RelatorioLido = { formato: "pdf", periodoIni: null, periodoFim: null, cabecalho: {}, grupos: [], problemas: [] };
   let titulos: { col: Coluna; centro: number }[] = [];
   let grupo: GrupoLido | null = null;
+  let anterior: { itens: ItemPdf[]; cols: { col: Coluna | null; centro: number }[] } | null = null;
+  const candidatos: { b: BoletoLido; grupo: GrupoLido; pagina: number; y: number; limiteSacado: number; junto: string }[] = [];
+  const soltas: { pagina: number; y: number; itens: ItemPdf[] }[] = [];
+  const adicionarTitulos = (cols: { col: Coluna | null; centro: number }[]) => {
+    for (const c of cols) if (c.col && !titulos.some((t) => t.col === c.col)) titulos.push(c as { col: Coluna; centro: number });
+  };
 
   for (const l of linhas) {
-    // quebra itens que juntaram vários valores ("135,00 10/12/2026")
+    // quebra itens que juntaram vários valores ("135,00   10/12/2026")
     const itens: ItemPdf[] = l.itens.flatMap((it) => {
       const partes = it.texto.trim().split(/\s{2,}/);
       if (partes.length === 1) return [it];
@@ -323,35 +331,45 @@ export function lerPdfSicoob(linhas: LinhaPdf[]): RelatorioLido {
     const junto = itens.map((i) => i.texto.trim()).join(" ").trim();
     if (!junto) continue;
     const n = normalizar(junto);
-
-    // linha de títulos (pode vir em duas linhas: "Dt. Liquid." em cima de "Dt. Baixa")
     const cols = itens.map((i) => ({ col: reconhecerColuna(i.texto), centro: i.x + i.largura / 2 }));
+    const soTexto = itens.every((i) => tipoDoItem(i.texto) === "texto");
+
+    // linha de títulos (repete em cada grupo); a linha logo acima pode ter a parte de cima dos títulos
     if (/SACADO|PAGADOR/.test(n) && /NOSSO/.test(n)) {
       titulos = cols.filter((c): c is { col: Coluna; centro: number } => c.col !== null);
+      if (anterior) adicionarTitulos(anterior.cols);
+      anterior = null;
       continue;
     }
-    if (titulos.length && !RE_GRUPO.test(junto) && !ehLinhaTotal(junto)
-        && itens.every((i) => tipoDoItem(i.texto) === "texto") && cols.filter((c) => c.col).length >= 2) {
-      // segunda linha dos títulos: acrescenta as colunas que faltavam
-      for (const c of cols) if (c.col && !titulos.some((t) => t.col === c.col)) titulos.push(c as { col: Coluna; centro: number });
-      continue;
-    }
-
     const g = RE_GRUPO.exec(junto);
-    if (g && !itens.some((i) => tipoDoItem(i.texto) === "nosso")) {
-      grupo = novoGrupo(Number(g[1]), g[2].trim()); rel.grupos.push(grupo); continue;
+    if (g && soTexto) {
+      grupo = novoGrupo(Number(g[1]), g[2].trim()); rel.grupos.push(grupo); anterior = null; continue;
     }
-    if (ehLinhaTotal(junto)) { if (grupo) lerTotal([junto], grupo); continue; }
+    if (ehLinhaTotal(junto)) { if (grupo) lerTotal([junto], grupo); anterior = null; continue; }
 
     const temNosso = itens.some((i) => tipoDoItem(i.texto) === "nosso");
-    if (!temNosso) { if (!rel.grupos.length) lerCabecalho(junto, rel); continue; }
+    if (!temNosso) {
+      if (!rel.grupos.length) lerCabecalho(junto, rel);
+      if (soTexto) {
+        if (titulos.length && cols.some((c) => c.col)) adicionarTitulos(cols); // parte de baixo dos títulos ("Acresc.")
+        soltas.push({ pagina: l.pagina, y: l.y, itens });
+        anterior = { itens, cols };
+      }
+      continue;
+    }
+    anterior = null;
     if (!grupo) { grupo = novoGrupo(null, "Sem grupo no relatório"); rel.grupos.push(grupo); }
 
     const b = novoBoleto(l.pagina, grupo);
+    const nosso = itens.find((i) => tipoDoItem(i.texto) === "nosso")!;
+    const tSacado = titulos.find((t) => t.col === "sacado");
+    const tNosso = titulos.find((t) => t.col === "nossoNumero");
+    const limiteSacado = tSacado && tNosso ? (tSacado.centro + tNosso.centro) / 2 : nosso.x;
     if (titulos.length >= 4) {
       for (const it of itens) {
         const centro = it.x + it.largura / 2;
         const tipo = tipoDoItem(it.texto);
+        if (tipo === "texto" && it.x < limiteSacado) { preencher(b, "sacado", it.texto); continue; }
         // só colunas compatíveis com o tipo do valor
         const aceita = titulos.filter((t) =>
           tipo === "nosso" ? t.col === "nossoNumero"
@@ -371,16 +389,46 @@ export function lerPdfSicoob(linhas: LinhaPdf[]): RelatorioLido {
         else if (tipo === "seu") preencher(b, "seuNumero", it.texto);
         else if (tipo === "texto") preencher(b, "sacado", it.texto);
       }
-      // ordem das colunas no relatório: Dt. Liquid., Dt. Previsão Crédito, ..., Vencimento, ..., Dt. Limite
-      (["dataLiquidacao", "dataCredito", "vencimento", "dataLimite"] as Coluna[]).forEach((c, k) => datas[k] && preencher(b, c, datas[k].texto));
+      // ordem das colunas no relatório: Dt. Previsão Crédito, Vencimento, Dt. Limite Pgto, …, Dt. Liquid./Baixa
+      const ordemDatas: Coluna[] = datas.length >= 3 ? ["dataCredito", "vencimento", "dataLiquidacao"] : ["vencimento", "dataLiquidacao"];
+      ordemDatas.forEach((c, k) => datas[k] && preencher(b, c, datas[k].texto));
       const ordemValores: Coluna[] = valores.length >= 5
         ? ["valor", "valorMora", "valorDesconto", "valorAcrescimos", "valorCobrado"]
         : ["valor", "valorCobrado"];
       ordemValores.forEach((c, k) => valores[k] && preencher(b, c, valores[k].texto));
     }
-    const problema = problemaDoBoleto(b);
-    if (problema) rel.problemas.push({ linha: l.pagina, texto: junto.slice(0, 160), motivo: `${problema} (página ${l.pagina})` });
-    else grupo.boletos.push(b);
+    candidatos.push({ b, grupo, pagina: l.pagina, y: l.y, limiteSacado, junto });
+  }
+
+  // pedaços do sacado que quebraram de linha: vão para o boleto mais próximo na mesma página
+  const distanciaMax = (() => {
+    const passos: number[] = [];
+    for (let i = 1; i < candidatos.length; i++) {
+      if (candidatos[i].pagina === candidatos[i - 1].pagina) passos.push(Math.abs(candidatos[i - 1].y - candidatos[i].y));
+    }
+    passos.sort((a, z) => a - z);
+    const mediana = passos.length ? passos[Math.floor(passos.length / 2)] : 28;
+    return Math.min(16, mediana * 0.45);
+  })();
+  const pedacos = new Map<(typeof candidatos)[number], { y: number; texto: string }[]>();
+  for (const s of soltas) {
+    const perto = candidatos.filter((c) => c.pagina === s.pagina && Math.abs(c.y - s.y) <= distanciaMax)
+      .sort((a, z) => Math.abs(a.y - s.y) - Math.abs(z.y - s.y))[0];
+    if (!perto) continue;
+    const texto = s.itens.filter((i) => i.x < perto.limiteSacado).map((i) => i.texto.trim()).join(" ").trim();
+    if (!texto) continue;
+    pedacos.set(perto, [...(pedacos.get(perto) ?? []), { y: s.y, texto }]);
+  }
+  for (const c of candidatos) {
+    const extra = pedacos.get(c);
+    if (extra) {
+      // de cima para baixo; o pedaço na altura dos números (se houver) fica na ordem certa
+      const todos = [...extra, ...(c.b.sacado ? [{ y: c.y, texto: c.b.sacado }] : [])].sort((a, z) => z.y - a.y);
+      c.b.sacado = todos.map((t) => t.texto).join(" ").replace(/\s+/g, " ").trim();
+    }
+    const problema = problemaDoBoleto(c.b);
+    if (problema) rel.problemas.push({ linha: c.pagina, texto: c.junto.slice(0, 160), motivo: `${problema} (página ${c.pagina})` });
+    else c.grupo.boletos.push(c.b);
   }
 
   if (!rel.grupos.some((x) => x.boletos.length)) {

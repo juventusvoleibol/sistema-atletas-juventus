@@ -166,7 +166,7 @@ export function ImportarRelatorio() {
                 <summary>{ROTULOS_CLASSIFICACAO[c]} ({bs.length})</summary>
                 <div className="rolagem">
                   <table>
-                    <thead><tr><th>Sacado</th><th>Nosso número</th><th className="ocultar-movel">Seu número</th><th>Mês (vencimento)</th><th>{c === "pago" ? "Pago em" : "Baixa em"}</th><th className="n">Valor</th><th className="n">Cobrado</th></tr></thead>
+                    <thead><tr><th>Sacado</th><th>Nosso número</th><th className="ocultar-movel">Seu número</th><th>Mês (vencimento)</th><th>{c === "pago" ? "Pago em" : "Baixa em"}</th><th className="n">Valor</th><th className="n">{c === "pago" ? "Cobrado" : "Baixado"}</th></tr></thead>
                     <tbody>
                       {bs.map((b) => (
                         <tr key={chaveBoleto(b)} className={lido.existentes.has(chaveBoleto(b)) ? "desfeito" : ""}>

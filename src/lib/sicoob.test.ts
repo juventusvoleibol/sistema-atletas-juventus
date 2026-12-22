@@ -13,8 +13,8 @@ function conferirFicticio(rel: RelatorioLido) {
   expect(rel.periodoIni).toBe("2027-02-01");
   expect(rel.periodoFim).toBe("2027-02-15");
   const porClasse = (c: string) => rel.grupos.filter((g) => g.classificacao === c).reduce((t, g) => t + g.boletos.length, 0);
-  expect(porClasse("pago")).toBe(10);
-  expect(porClasse("baixa_prazo")).toBe(2);
+  expect(porClasse("pago")).toBe(26);
+  expect(porClasse("baixa_prazo")).toBe(4);
   expect(porClasse("cancelado")).toBe(1);
   expect(porClasse("nao_classificado")).toBe(1);
   for (const g of rel.grupos) expect(conferirGrupo(g).confere).toBe(true);
@@ -23,6 +23,10 @@ function conferirFicticio(rel: RelatorioLido) {
     vencimento: "2027-01-10", dataLiquidacao: "2027-02-03", dataCredito: "2027-02-04", grupoCodigo: 58 });
   const bianca = boletosDoRelatorio(rel).find((b) => b.nossoNumero === "705-4")!;
   expect(bianca.sacado).toBe("CLAUDIO /BIANCA M. FONTANA");
+  // sacado longo que quebra em duas linhas no PDF
+  expect(boletosDoRelatorio(rel).find((b) => b.nossoNumero === "726-7")!.sacado).toBe("KELLY CRISTINA / MARIA EDUARDA SCHMITT DOS SANTOS");
+  expect(boletosDoRelatorio(rel).find((b) => b.nossoNumero === "693-8")!).toMatchObject({ sacado: "DENISE / CAROLINA WAGNER E FAMILIA", classificacao: "baixa_prazo", vencimento: "2027-01-10" });
+  expect(rel.cabecalho["Tipo de consulta"]).toBe("Liquidação e baixa");
 }
 
 describe("relatório do Sicoob", () => {
@@ -66,5 +70,5 @@ describe("relatório do Sicoob", () => {
   });
   it("lê o relatório fictício em planilha", async () => conferirFicticio(await abrir("sicoob-relatorio-ficticio.xlsx")));
   it("lê o relatório fictício em CSV", async () => conferirFicticio(await abrir("sicoob-relatorio-ficticio.csv")));
-  it("lê o relatório fictício em PDF (ordem dos textos variando)", async () => conferirFicticio(await abrir("sicoob-relatorio-ficticio.pdf")));
+  it("lê o relatório fictício em PDF (layout do Sicoobnet, sacado em duas linhas)", async () => conferirFicticio(await abrir("sicoob-relatorio-ficticio.pdf")));
 });

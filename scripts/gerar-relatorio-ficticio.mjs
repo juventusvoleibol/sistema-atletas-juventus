@@ -4,7 +4,8 @@
 import writeExcelFile from "write-excel-file/node";
 import { writeFileSync } from "node:fs";
 import React from "react";
-import { Document, Page, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import { Document, Font, Page, Text, View, renderToBuffer } from "@react-pdf/renderer";
+Font.registerHyphenationCallback((palavra) => [palavra]); // o relatório real não hifeniza
 
 const h = React.createElement;
 const PASTA = "testes/ficticios";
@@ -20,6 +21,22 @@ const GRUPOS = [
     ["CAROLINA WAGNER", "706-2", "VOLEIBOL-02", "135,00", "06/02/2027", "09/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "135,00"],
     ["VERA - LIA KRAUSE", "707-0", "VOLEIBOL-02", "85,50", "07/02/2027", "08/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "85,50"],
     ["ROSANE / SOFIA MALLMAN", "708-9", "VOLEIBOL-02", "135,00", "04/02/2027", "05/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "135,00"],
+    ["FERNANDA / CLARA HAUSCHILD", "711-9", "VOLEIBOL-02", "95,00", "05/02/2027", "08/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "95,00"],
+    ["ROBERTO / HELOISA PETRY", "712-7", "VOLEIBOL-02", "185,00", "08/02/2027", "09/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "185,00"],
+    ["MONICA / RAFAELA DIETRICH", "713-5", "VOLEIBOL-02", "125,00", "09/02/2027", "10/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "125,00"],
+    ["TATIANE - LIVIA FROHLICH", "714-3", "VOLEIBOL-02", "125,00", "03/02/2027", "04/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "125,00"],
+    ["PAULA / YASMIN S", "715-1", "VOLEIBOL-02", "125,00", "05/02/2027", "08/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "125,00"],
+    ["RAFAEL / SOPHIA HOFFMANN", "716-0", "VOLEIBOL-02", "125,00", "10/02/2027", "11/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "125,00"],
+    ["JAIR/ GIOVANA LERMEN", "717-8", "VOLEIBOL-02", "135,00", "08/02/2027", "09/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "135,00"],
+    ["FABIO /BEATRIZ KICH", "718-6", "VOLEIBOL-02", "135,00", "06/02/2027", "08/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "135,00"],
+    ["VIVIANE / GABRIELA E MARINA ARNT", "719-4", "VOLEIBOL-02", "190,00", "09/02/2027", "10/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "190,00"],
+    ["VITOR / DAVI WERMANN", "720-8", "VOLEIBOL-02", "145,00", "04/02/2027", "05/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "145,00"],
+    ["JULIANA / PEDRO SPOHR", "721-6", "VOLEIBOL-02", "95,00", "08/02/2027", "09/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "95,00"],
+    ["CINTIA / ISABELA RITTER", "722-4", "VOLEIBOL-02", "135,00", "09/02/2027", "10/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "135,00"],
+    ["IRMA / EMANUELLY LANG", "723-2", "VOLEIBOL-01", "185,00", "02/02/2027", "03/02/2027", "3,70", "0,00", "0,00", "10/01/2027", "188,70"],
+    ["BIANCA HORN / CECILIA HORN", "724-0", "VOLEIBOL-02", "185,00", "05/02/2027", "08/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "185,00"],
+    ["MARCIA / ANTONIA HECK", "725-9", "VOLEIBOL-02", "145,00", "10/02/2027", "11/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "145,00"],
+    ["KELLY CRISTINA / MARIA EDUARDA SCHMITT DOS SANTOS", "726-7", "VOLEIBOL-02", "145,00", "08/02/2027", "09/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "145,00"],
   ]],
   ["68 - LIQUIDAÇÃO - DÉBITO EM CONTA", [
     ["GUSTAVO / LARA E ENZO DIEHL", "709-7", "VOLEIBOL-02", "240,00", "10/02/2027", "10/02/2027", "0,00", "0,00", "0,00", "10/02/2027", "240,00"],
@@ -29,6 +46,8 @@ const GRUPOS = [
   ]],
   ["11 - BAIXA POR DECURSO DE PRAZO", [
     ["ELISA / VALENTINA BOHNEN", "690-3", "VOLEIBOL-01", "135,00", "12/02/2027", "", "0,00", "0,00", "0,00", "10/01/2027", "0,00"],
+    ["SANDRA / ALICE GRAVE", "692-0", "VOLEIBOL-01", "185,00", "12/02/2027", "", "0,00", "0,00", "0,00", "10/01/2027", "0,00"],
+    ["DENISE / CAROLINA WAGNER E FAMILIA", "693-8", "VOLEIBOL-01", "135,00", "12/02/2027", "", "0,00", "0,00", "0,00", "10/01/2027", "0,00"],
     ["RAQUEL / NATALIA BECKER", "691-1", "VOLEIBOL-01", "135,00", "12/02/2027", "", "0,00", "0,00", "0,00", "10/01/2027", "0,00"],
   ]],
   ["82 - BAIXA - PEDIDO CEDENTE", [
@@ -38,51 +57,68 @@ const GRUPOS = [
     ["JOANA / OTAVIA KERBER", "699-7", "VOLEIBOL-02", "95,00", "12/02/2027", "", "0,00", "0,00", "0,00", "10/02/2027", "0,00"],
   ]],
 ];
-const TITULOS = ["Sacado", "Nosso Número", "Seu Número", "Valor (R$)", "Dt. Liquid./Dt. Baixa", "Dt. Previsão Crédito",
-  "Vlr. Mora", "Vlr. Desc.", "Vlr. Outros Acresc.", "Vencimento", "Vlr. Cobrado/Vlr. Baixado"];
 const soma = (linhas) => linhas.reduce((t, l) => t + Number(l[3].replace(".", "").replace(",", ".")), 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
-const CABECALHO = [
+// Planilha e CSV: mesmo arranjo do PDF (cabeçalho com rótulos; para cada grupo: título, títulos das colunas,
+// boletos na ordem de colunas do PDF e linha de total). O layout exato da planilha do Sicoobnet ainda não foi visto.
+const ordemPdf = (b, pago) => [b[0], b[1], b[2], b[5], b[9], "", b[3], b[6], b[7], b[8], b[4], pago ? b[10] : b[3]];
+const titulosPlanilha = (pago) => ["Sacado", "Nosso Número", "Seu Número", "Dt. Previsão Crédito", "Vencimento", "Dt. Limite Pgto", "Valor (R$)",
+  "Vlr. Mora", "Vlr. Desc.", "Vlr. Outros Acresc.", pago ? "Dt. Liquid." : "Dt. Baixa", pago ? "Vlr. Cobrado" : "Vlr. Baixado"];
+const linhas = [
   ["Relatório - Títulos por Período"],
-  ["Tipo de consulta: Liquidação e baixa"],
-  ["Período: 01/02/2027 a 15/02/2027"],
-  ["Conta corrente: 00000-0 (FICTÍCIA)"],
-  ["Cedente: CLUBE FICTÍCIO DE VÔLEI"],
-  [],
+  ["Cedente:", "0000000 - CLUBE FICTÍCIO DE VÔLEI"],
+  ["Tipo Consulta:", "Liquidação e baixa", "Data Inicial:", "01/02/2027", "Data Final:", "15/02/2027"],
+  ["Conta Corrente:", "0000000", "Cod. Contrato:", "0000000"],
 ];
-
-// Planilha e CSV: título do grupo numa linha, boletos, linha de total
-const linhas = [...CABECALHO, TITULOS];
 for (const [titulo, boletos] of GRUPOS) {
-  linhas.push([titulo]);
-  linhas.push(...boletos);
-  linhas.push([`Total do grupo: ${soma(boletos)}`, `Registros: ${boletos.length}`]);
+  const pago = /LIQUIDA/.test(titulo);
+  const [cod, ...resto] = titulo.split(" - ");
+  linhas.push([`${cod}-${resto.join(" - ")}`], titulosPlanilha(pago), ...boletos.map((b) => ordemPdf(b, pago)));
+  linhas.push([`Total do grupo: ${soma(boletos)}`, `Qtd. de títulos: ${boletos.length}`]);
 }
 const largura = Math.max(...linhas.map((l) => l.length));
 await writeExcelFile(linhas.map((l) => Array.from({ length: largura }, (_, i) => (l[i] ? { value: l[i] } : null)))).toFile(`${PASTA}/sicoob-relatorio-ficticio.xlsx`);
 writeFileSync(`${PASTA}/sicoob-relatorio-ficticio.csv`, linhas.map((l) => l.map((c) => `"${c}"`).join(";")).join("\n"));
 
-// PDF: colunas em posições fixas; a ordem em que os textos são desenhados muda de uma linha para outra,
-// como no PDF real (às vezes o sacado vem antes do número, às vezes depois).
-const X = [20, 190, 240, 300, 350, 410, 470, 510, 550, 600, 660];
-const W = [165, 48, 58, 48, 58, 58, 38, 38, 48, 58, 60];
-const celula = (texto, i, y, negrito) => h(Text, { key: `${i}-${y}`, style: { position: "absolute", left: X[i], top: y, width: W[i], fontSize: 6.5, fontFamily: negrito ? "Helvetica-Bold" : "Helvetica" } }, texto);
-const elementos = [];
-let y = 20;
-for (const [l] of CABECALHO.filter((c) => c.length)) { elementos.push(h(Text, { key: `c${y}`, style: { position: "absolute", left: 20, top: y, fontSize: 9 } }, l)); y += 13; }
-y += 6;
-TITULOS.forEach((t, i) => elementos.push(celula(t, i, y, true)));
-y += 18;
-let n = 0;
-for (const [titulo, boletos] of GRUPOS) {
-  elementos.push(h(Text, { key: `g${y}`, style: { position: "absolute", left: 20, top: y, fontSize: 8, fontFamily: "Helvetica-Bold" } }, titulo)); y += 13;
-  for (const b of boletos) {
-    const ordem = n++ % 2 ? [1, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].reverse();
-    ordem.forEach((i) => b[i] && elementos.push(celula(b[i], i, y)));
-    y += 11;
-  }
-  elementos.push(h(Text, { key: `t${y}`, style: { position: "absolute", left: 20, top: y, fontSize: 7, fontFamily: "Helvetica-Bold" } }, `Total: ${soma(boletos)}    Registros: ${boletos.length}`));
-  y += 18;
-}
-const doc = h(Document, null, h(Page, { size: "A4", orientation: "landscape" }, h(View, null, ...elementos)));
+// PDF no layout do relatório real do Sicoobnet (Relatório - Títulos por Período):
+// cabeçalho com rótulos, título do grupo ("11-BAIXA POR DECURSO DE PRAZO") antes de cada tabela,
+// títulos das colunas repetidos em cada grupo (alguns em duas linhas), células com borda,
+// sacado longo quebrando em duas linhas e os números centralizados na altura da linha.
+const VERDE = "#1f9aa5";
+const COLS = [
+  ["Sacado", 126, "left"], ["Nosso Número", 72, "right"], ["Seu Número", 70, "right"], ["Dt. Previsão Crédito", 72, "center"],
+  ["Vencimento", 70, "center"], ["Dt. Limite\nPgto", 48, "center"], ["Valor (R$)", 48, "right"], ["Vlr. Mora", 40, "right"],
+  ["Vlr. Desc.", 40, "right"], ["Vlr. Outros\nAcresc.", 46, "right"], ["DATA", 60, "center"], ["VALOR", 56, "right"],
+];
+const borda = { borderRightWidth: 0.6, borderColor: "#000" };
+const cel = (txt, [, w, alinha], extra = {}) => h(View, { style: { width: w, ...borda, paddingHorizontal: 2, justifyContent: "center", ...extra } },
+  h(Text, { style: { fontSize: 6.8, textAlign: alinha } }, txt));
+const rot = (t) => h(Text, { style: { fontSize: 7.5, fontFamily: "Helvetica-Bold" } }, t);
+const val = (t) => h(Text, { style: { fontSize: 7.5 } }, t);
+const linhaCab = (...pares) => h(View, { style: { flexDirection: "row", marginBottom: 3 } },
+  ...pares.map(([r, v, w]) => h(View, { style: { flexDirection: "row", width: w } }, h(View, { style: { width: 75 } }, rot(r)), val(v))));
+const grupos = GRUPOS.map(([titulo, boletos]) => {
+  const pago = /LIQUIDA/.test(titulo);
+  const cols = COLS.map((c, i) => (i === 10 ? [pago ? "Dt. Liquid." : "Dt. Baixa", c[1], c[2]] : i === 11 ? [pago ? "Vlr. Cobrado" : "Vlr. Baixado", c[1], c[2]] : c));
+  const [cod, ...resto] = titulo.split(" - ");
+  return h(View, { key: titulo, style: { marginTop: 4 } },
+    h(Text, { style: { fontSize: 7.5, fontFamily: "Helvetica-Bold", marginBottom: 2 } }, `${cod}-${resto.join(" - ")}`),
+    h(View, { style: { borderWidth: 0.6, borderColor: "#000" } },
+      h(View, { style: { flexDirection: "row", backgroundColor: VERDE, minHeight: 20 } },
+        ...cols.map((c) => h(View, { style: { width: c[1], ...borda, borderColor: "#fff", justifyContent: "center" } },
+          h(Text, { style: { fontSize: 5.8, color: "#fff", fontFamily: "Helvetica-Bold", textAlign: "center" } }, c[0])))),
+      ...boletos.map((b) => h(View, { wrap: false, style: { flexDirection: "row", minHeight: 22, borderTopWidth: 0.6, borderColor: "#000" } },
+        // ordem das colunas no PDF real: Sacado, Nosso, Seu, Dt. Previsão, Vencimento, Dt. Limite, Valor, Mora, Desc., Outros, Dt. Liquid./Baixa, Vlr. Cobrado/Baixado
+        ...ordemPdf(b, pago).map((t, i) => cel(t, cols[i]))))),
+    h(Text, { style: { fontSize: 7, fontFamily: "Helvetica-Bold", marginTop: 2, textAlign: "right" } },
+      `Total do grupo: ${soma(boletos)}     Qtd. de títulos: ${boletos.length}`));
+});
+const doc = h(Document, null, h(Page, { size: "A4", orientation: "landscape", style: { padding: 24, fontFamily: "Helvetica" } },
+  h(View, { style: { flexDirection: "row", alignItems: "center", marginBottom: 8 } },
+    h(Text, { style: { fontSize: 20, fontFamily: "Helvetica-Bold", color: "#00585e", width: 260 } }, "BANCO (FICTÍCIO)"),
+    h(Text, { style: { fontSize: 17, fontFamily: "Helvetica-BoldOblique" } }, "Relatório  -  Títulos por Período")),
+  linhaCab(["Cedente:", "0000000 - CLUBE FICTÍCIO DE VÔLEI", 700]),
+  linhaCab(["Tipo Consulta:", "Liquidação e baixa", 300], ["Data Inicial:", "01/02/2027", 220], ["Data Final:", "15/02/2027", 200]),
+  linhaCab(["Conta Corrente:", "0000000", 520], ["Cod. Contrato:", "0000000", 200]),
+  ...grupos));
 writeFileSync(`${PASTA}/sicoob-relatorio-ficticio.pdf`, await renderToBuffer(doc));
 console.log("Gerados em", PASTA);
