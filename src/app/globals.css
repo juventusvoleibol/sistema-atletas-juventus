@@ -317,3 +317,7 @@ label.campo > span { font-size: 13px; color: var(--grafite); font-weight: 500; }
 .cabecalho-bloco { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .cabecalho-bloco h2 { margin-bottom: 12px; }
 dialog.confirmacao { text-align: left; font-weight: 400; }
+.alternar { display: inline-flex; border: 1px solid var(--linha); border-radius: 6px; overflow: hidden; margin-bottom: 14px; flex-wrap: wrap; }
+.alternar a { padding: 7px 14px; text-decoration: none; color: var(--grafite); font-weight: 500; font-size: 15px; }
+.alternar a + a { border-left: 1px solid var(--linha); }
+.alternar a[aria-current="page"] { background: var(--bordo); color: #fff; }

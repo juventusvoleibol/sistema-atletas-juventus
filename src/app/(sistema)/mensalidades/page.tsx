@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { FormAcao } from "@/components/FormAcao";
 import { RegistrarPagamento, type CobrancaAberta } from "@/components/RegistrarPagamento";
-import { competenciaCurta, competenciaPadrao, competenciasDisponiveis, hojeIso, lerCompetencia, nomeCompetencia } from "@/lib/competencia";
+import { competenciaCurta, competenciaPadrao, competenciasDisponiveis, FORMAS_PAGAMENTO, hojeIso, lerCompetencia, nomeCompetencia } from "@/lib/competencia";
+import { formatarData } from "@/lib/normalizacao";
 import { anoAtual, formatarReal } from "@/lib/formato";
 import { ordenarTurmas } from "@/lib/ordem";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -11,6 +12,7 @@ import { gerarCobrancas } from "./actions";
 type Cobranca = {
   id: string; atleta_id: string | null; atleta_nome: string | null; nucleo_id: string; nucleo_nome: string | null; turma_id: string | null;
   competencia: string; valor_esperado: number; situacao: string; situacao_atual: string;
+  pagamento_forma?: string | null; pagamento_data?: string | null;
 };
 
 /** Painel: situação do mês escolhido e lista de quem está em aberto. */
@@ -27,12 +29,13 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
   const temps = (temporadas ?? []) as { ano: number; meses_cobrados: number[] }[];
   const competencia = lerCompetencia(String(busca.competencia ?? "")) ?? competenciaPadrao(temps);
   const nucleo = String(busca.nucleo ?? "");
+  const verPagas = busca.lista === "pagas";
   const turma = String(busca.turma ?? "");
   const opcoes = competenciasDisponiveis(temps);
   if (!opcoes.includes(competencia)) opcoes.push(competencia);
 
   // Cobranças do mês (para os números) e todas as em aberto até o mês (para a lista)
-  let doMes = supabase.from("vw_cobrancas").select("id, atleta_id, atleta_nome, nucleo_id, nucleo_nome, turma_id, competencia, valor_esperado, situacao, situacao_atual").eq("competencia", competencia);
+  let doMes = supabase.from("vw_cobrancas").select("id, atleta_id, atleta_nome, nucleo_id, nucleo_nome, turma_id, competencia, valor_esperado, situacao, situacao_atual, pagamento_forma, pagamento_data").eq("competencia", competencia);
   let abertas = supabase.from("vw_cobrancas").select("id, atleta_id, atleta_nome, nucleo_id, nucleo_nome, turma_id, competencia, valor_esperado, situacao, situacao_atual")
     .eq("situacao", "em_aberto").lte("competencia", competencia).order("competencia");
   if (nucleo) { doMes = doMes.eq("nucleo_id", nucleo); abertas = abertas.eq("nucleo_id", nucleo); }
@@ -71,6 +74,8 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
   const totalAberto = lista.reduce((t, [, v]) => t + v.total, 0);
   const volta = `/mensalidades?${new URLSearchParams({ competencia: competencia.slice(0, 7), ...(nucleo ? { nucleo } : {}), ...(turma ? { turma } : {}) })}`;
   const hoje = hojeIso();
+  const pagas = mes.filter((c) => c.situacao_atual === "paga").sort((a, b) => (a.atleta_nome ?? "").localeCompare(b.atleta_nome ?? "", "pt-BR"));
+  const linkLista = (l: string) => `/mensalidades?${new URLSearchParams({ competencia: competencia.slice(0, 7), ...(nucleo ? { nucleo } : {}), ...(turma ? { turma } : {}), ...(l ? { lista: l } : {}) })}`;
 
   return (
     <>
@@ -90,6 +95,7 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
             </optgroup>
           ))}
         </select>
+        {verPagas && <input type="hidden" name="lista" value="pagas" />}
         <button className="botao">Ver</button>
         {(nucleo || turma) && <Link href={`/mensalidades?competencia=${competencia.slice(0, 7)}`} className="link" style={{ alignSelf: "center" }}>Limpar</Link>}
       </form>
@@ -155,29 +161,52 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
       </div>
 
       <div className="bloco rolagem">
-        <h2>Em aberto até {nomeCompetencia(competencia)}</h2>
-        <p className="fraco" style={{ marginTop: -6 }}>
-          {lista.length ? `${lista.length} ${lista.length === 1 ? "atleta" : "atletas"}, total de ${formatarReal(totalAberto)}. Só lista: o sistema não envia cobranças.` : ""}
-        </p>
-        <table>
-          <thead><tr><th>Atleta</th><th className="ocultar-movel">Núcleo</th><th>Responsável financeiro</th><th className="ocultar-movel">Telefone</th><th>Meses</th><th className="n">Valor</th><th><span className="sr-only">Ações</span></th></tr></thead>
-          <tbody>
-            {lista.length ? lista.map(([id, a]) => {
-              const r = responsaveis.get(id);
-              return (
-                <tr key={id}>
-                  <td><Link href={`/atletas/${id}`} className="linha-link">{a.nome}</Link></td>
-                  <td className="ocultar-movel fraco">{a.nucleo}</td>
-                  <td>{r?.nome ?? <span className="selo neutro">a definir</span>}</td>
-                  <td className="ocultar-movel fraco">{r?.celular ?? "—"}</td>
-                  <td><span className={`selo ${a.atraso ? "atraso" : "neutro"}`}>{a.meses.join(", ")}</span></td>
-                  <td className="n">{formatarReal(a.total)}</td>
-                  <td className="n"><RegistrarPagamento atletaId={id} atletaNome={a.nome} cobrancas={a.cobrancas} volta={volta} hoje={hoje} rotulo="Pagou" /></td>
-                </tr>
-              );
-            }) : <tr><td colSpan={7} className="vazio">Ninguém em aberto até este mês.</td></tr>}
-          </tbody>
-        </table>
+        <nav className="alternar" aria-label="Lista">
+          <Link href={linkLista("")} aria-current={!verPagas ? "page" : undefined}>Em aberto até {nomeCompetencia(competencia)} ({lista.length})</Link>
+          <Link href={linkLista("pagas")} aria-current={verPagas ? "page" : undefined}>Pagas em {nomeCompetencia(competencia)} ({pagas.length})</Link>
+        </nav>
+        {!verPagas ? (
+          <>
+            {!!lista.length && <p className="fraco">{lista.length} {lista.length === 1 ? "atleta" : "atletas"}, total de {formatarReal(totalAberto)}.</p>}
+            <table>
+              <thead><tr><th>Atleta</th><th className="ocultar-movel">Núcleo</th><th>Responsável financeiro</th><th className="ocultar-movel">Telefone</th><th>Meses</th><th className="n">Valor</th><th><span className="sr-only">Ações</span></th></tr></thead>
+              <tbody>
+                {lista.length ? lista.map(([id, a]) => {
+                  const r = responsaveis.get(id);
+                  return (
+                    <tr key={id}>
+                      <td><Link href={`/atletas/${id}`} className="linha-link">{a.nome}</Link></td>
+                      <td className="ocultar-movel fraco">{a.nucleo}</td>
+                      <td>{r?.nome ?? <span className="selo neutro">a definir</span>}</td>
+                      <td className="ocultar-movel fraco">{r?.celular ?? "—"}</td>
+                      <td><span className={`selo ${a.atraso ? "atraso" : "neutro"}`}>{a.meses.join(", ")}</span></td>
+                      <td className="n">{formatarReal(a.total)}</td>
+                      <td className="n"><RegistrarPagamento atletaId={id} atletaNome={a.nome} cobrancas={a.cobrancas} volta={volta} hoje={hoje} rotulo="Pagou" /></td>
+                    </tr>
+                  );
+                }) : <tr><td colSpan={7} className="vazio">Ninguém em aberto até este mês.</td></tr>}
+              </tbody>
+            </table>
+          </>
+        ) : (
+          <>
+            {!!pagas.length && <p className="fraco">{pagas.length} {pagas.length === 1 ? "atleta" : "atletas"}, total de {formatarReal(pagas.reduce((t, c) => t + Number(c.valor_esperado), 0))}.</p>}
+            <table>
+              <thead><tr><th>Atleta</th><th className="ocultar-movel">Núcleo</th><th className="n">Valor</th><th>Forma</th><th>Pago em</th></tr></thead>
+              <tbody>
+                {pagas.length ? pagas.map((c) => (
+                  <tr key={c.id}>
+                    <td>{c.atleta_id ? <Link href={`/atletas/${c.atleta_id}`} className="linha-link">{c.atleta_nome}</Link> : "(excluída)"}</td>
+                    <td className="ocultar-movel fraco">{c.nucleo_nome}</td>
+                    <td className="n">{formatarReal(c.valor_esperado)}</td>
+                    <td>{c.pagamento_forma ? FORMAS_PAGAMENTO[c.pagamento_forma] ?? c.pagamento_forma : "—"}</td>
+                    <td className="fraco">{c.pagamento_data ? formatarData(c.pagamento_data) : "—"}</td>
+                  </tr>
+                )) : <tr><td colSpan={5} className="vazio">Nenhuma mensalidade paga neste mês ainda.</td></tr>}
+              </tbody>
+            </table>
+          </>
+        )}
       </div>
     </>
   );
