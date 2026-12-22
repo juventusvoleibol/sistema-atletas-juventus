@@ -281,12 +281,25 @@ begin
     if v_origem = 'vinculo' then v_conf := round(0.7 + 0.3 * (case when v_valor_ok then 1 else 0 end), 3); end if;
 
     if v_qtd_cob < array_length(v_atletas, 1) then
-      v_motivo := coalesce(v_motivo || '; ', '') || format('a cobrança de %s não foi gerada para todas as atletas', to_char(v_comp, 'MM/YYYY'));
+      v_motivo := coalesce(v_motivo || '; ', '') || (
+        select string_agg(format('%s não tem cobrança de %s (%s)', a.nome, to_char(v_comp, 'MM/YYYY'),
+                 case when m.situacao is null then 'sem matrícula na temporada'
+                      when m.situacao <> 'ativa' then 'matrícula ' || m.situacao::text
+                      else 'cobranças do mês ainda não geradas' end), '; ' order by a.nome)
+        from public.atletas a
+        left join public.matriculas m on m.atleta_id = a.id and m.temporada = extract(year from v_comp)::int
+        where a.id = any (v_atletas)
+          and not exists (select 1 from public.cobrancas c where c.atleta_id = a.id and c.competencia = v_comp));
     elsif v_abertas < v_qtd_cob then
       v_motivo := coalesce(v_motivo || '; ', '') || format('a mensalidade de %s já está paga, isenta ou cancelada (pagamento em dobro?)', to_char(v_comp, 'MM/YYYY'));
     elsif not v_valor_ok then
       v_motivo := coalesce(v_motivo || '; ', '') || format('valor pago (R$ %s) diferente da mensalidade (R$ %s)',
         replace(to_char(coalesce(nullif(b.valor_cobrado, 0), b.valor), 'FM999990.00'), '.', ','), replace(to_char(v_esperado, 'FM999990.00'), '.', ','));
+      -- mesmo valor diferente já confirmado antes para este sacado: provavelmente desconto combinado
+      if exists (select 1 from public.boletos o where o.sacado_normalizado = b.sacado_normalizado and o.id <> b.id
+                 and o.conciliacao in ('confirmada', 'automatica') and o.valor = b.valor) then
+        v_motivo := v_motivo || '. Este sacado já pagou este mesmo valor antes: se é desconto combinado, registre-o na ficha da atleta e as próximas cobranças virão com o valor certo';
+      end if;
     end if;
     if v_conf < v_alto and v_motivo is null then
       v_motivo := 'nome no boleto incompleto ou diferente do cadastro';

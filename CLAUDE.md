@@ -665,5 +665,7 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Nunca dá baixa sozinho quando: há duas atletas igualmente parecidas, a cobrança do mês não foi gerada, o mês já está pago (possível pagamento em dobro), o valor não bate ou o boleto já foi revisado à mão.
 - Fila: a sugestão vem marcada; dá para trocar ou acrescentar atleta (busca por atleta ou responsável), escolher meses (inclusive vários meses num boleto) e dividir o valor; a soma precisa ser igual ao valor pago. **Confirmar ensina o sacado** ("Lembrar", ligado por padrão) e roda a conciliação de novo para os demais. "Não é mensalidade" pede descrição.
 - **Desfazer** (lista "Conciliados recentemente"): o pagamento fica guardado como desfeito, as mensalidades voltam a ficar em aberto e o boleto volta para a fila sem dar baixa sozinho de novo. Um boleto pode ter um pagamento desfeito e outro ativo.
+- Mensagens da fila dizem quem está sem cobrança e por quê (matrícula afastada, sem matrícula, mês não gerado) e, quando o mesmo sacado já pagou o mesmo valor diferente antes, sugerem registrar o desconto na ficha.
+- Segundo relatório fictício (`sicoob-relatorio-ficticio-2.*`, período seguinte, vencimentos de março) para testar o aprendizado e casos de fila.
 - O valor gravado no pagamento é o efetivamente pago (Vlr. Cobrado, com juros); a diferença para a mensalidade fica no último mês da distribuição.
 
