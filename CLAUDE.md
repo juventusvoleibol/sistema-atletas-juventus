@@ -690,4 +690,5 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - **Painel:** mês com setas; cartões clicáveis (pagas no mês, atletas com mensalidade em aberto, atletas em atraso, a conferir) que escolhem a lista; barra "recebido de esperado" do mês; uma linha por atleta com núcleo, responsável e telefone embaixo do nome; "gerar as que faltam" recolhido no fim.
 - **A conferir:** uma linha por boleto (sacado, sugestão, selo curto do motivo, valor), com **Confirmar** direto quando a sugestão fecha o valor pago e **Revisar** para abrir os detalhes. "Já conciliados" e "Limiares" recolhidos.
 - **Baixa manual:** "Últimos pagamentos manuais" recolhido.
+- **Desconto mudado recalcula** (pedido do dono, substitui em parte a regra da etapa 3 para descontos): ao salvar o desconto na ficha, as cobranças da atleta **em aberto e ainda não vencidas** passam a ter o valor novo (gatilho em `atleta_financeiro`); vencidas, pagas, isentas e canceladas não mudam. Valor zero vira isenta. Mudança de **preço** do núcleo continua não alterando cobranças já geradas.
 

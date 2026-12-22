@@ -262,6 +262,11 @@ export function FormAtleta(props: Props) {
       {verFinanceiro && (
         <div className="bloco">
           <h2>Desconto ou bolsa</h2>
+          {!dis && (
+            <p className="fraco" style={{ margin: "-6px 0 10px", fontSize: 13 }}>
+              Ao salvar, o desconto vale para as próximas mensalidades e para as que estão em aberto e ainda não venceram.
+            </p>
+          )}
           <div className="campos">
             <div className="campo">
               <label htmlFor="desconto_tipo">Tipo</label>
