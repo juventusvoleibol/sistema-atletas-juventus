@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { importarRelatorio, verificarRelatorio, type BoletoEnviado } from "@/app/(sistema)/mensalidades/actions";
 import { competenciaCurta } from "@/lib/competencia";
 import { formatarReal } from "@/lib/formato";
@@ -34,6 +34,8 @@ export function ImportarRelatorio() {
   const [erro, setErro] = useState<string | null>(null);
   const [gravando, iniciar] = useTransition();
   const [janela, perguntar] = useConfirmacao();
+  // o campo só funciona depois que a página carregou por inteiro (no servidor: false; no navegador: true)
+  const pronto = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   async function ler(arquivo: File | undefined) {
     setErro(null); setLido(null);
@@ -90,7 +92,7 @@ export function ImportarRelatorio() {
       </p>
       <label className="campo" style={{ maxWidth: 520 }}>
         <span>Arquivo do relatório</span>
-        <input type="file" accept=".xlsx,.csv,.pdf" onChange={(e) => ler(e.target.files?.[0])} disabled={lendo || gravando} />
+        <input type="file" accept=".xlsx,.csv,.pdf" onChange={(e) => ler(e.target.files?.[0])} disabled={!pronto || lendo || gravando} />
       </label>
       {lendo && <p className="fraco">Lendo o arquivo…</p>}
       {erro && <div className="aviso erro" role="alert">{erro}</div>}

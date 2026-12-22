@@ -6,6 +6,8 @@ import { nomeCompetencia, lerCompetencia } from "@/lib/competencia";
 import { erro, ok, type EstadoAcao } from "@/lib/estado-acao";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { formatarReal, lerValor } from "@/lib/formato";
+import { carregarAtletasAbertas, type AtletaComAbertas } from "@/lib/conciliacao";
+import { normalizar } from "@/lib/normalizacao";
 import { usuarioAtual } from "@/lib/usuario";
 
 /** Gera as cobranças do mês (não duplica as que já existem). */
@@ -188,7 +190,97 @@ export async function importarRelatorio(dados: {
   }
   const r = data as { novos: number; repetidos: number; por_classificacao: Record<string, { quantidade: number }> };
   const pagos = r.por_classificacao.pago?.quantidade ?? 0;
-  voltarCom("/mensalidades/importar",
-    `Relatório importado: ${r.novos} ${r.novos === 1 ? "boleto novo" : "boletos novos"}${r.repetidos ? ` (${r.repetidos} já estavam no sistema e foram ignorados)` : ""}. ` +
-    `${pagos} ${pagos === 1 ? "pago ficou" : "pagos ficaram"} na aba A conferir até a conciliação.`);
+  const base = `Relatório importado: ${r.novos} ${r.novos === 1 ? "boleto novo" : "boletos novos"}${r.repetidos ? ` (${r.repetidos} já estavam no sistema e foram ignorados)` : ""}.`;
+  if (!pagos) voltarCom("/mensalidades/importar", `${base} Nenhum boleto pago para conciliar.`);
+  const { data: c, error: erroConc } = await supabase.rpc("conciliar_boletos");
+  if (erroConc) voltarCom("/mensalidades/conferir", `${base} A conciliação não rodou; use “Conciliar de novo” na aba A conferir.`);
+  voltarCom("/mensalidades/conferir", `${base} ${textoConciliacao(c as ResultadoConciliacao)}`);
+}
+
+// ---------------------------------------------------------------------------
+// Etapa 7d: conciliação e fila de revisão
+// ---------------------------------------------------------------------------
+
+type ResultadoConciliacao = { automaticos: number; a_conferir: number; sem_sugestao: number };
+const textoConciliacao = (r: ResultadoConciliacao) =>
+  `${r.automaticos} ${r.automaticos === 1 ? "boleto deu baixa sozinho" : "boletos deram baixa sozinhos"}; ` +
+  `${r.a_conferir + r.sem_sugestao} ${r.a_conferir + r.sem_sugestao === 1 ? "ficou" : "ficaram"} para conferir.`;
+
+export async function conciliarAgora(): Promise<EstadoAcao> {
+  const supabase = await clienteFinanceiro();
+  if (!supabase) return erro("Só a administração e o financeiro podem conciliar boletos.");
+  const { data, error } = await supabase.rpc("conciliar_boletos");
+  if (error) return mensagemDoBanco(error);
+  voltarCom("/mensalidades/conferir", `Conciliação feita: ${textoConciliacao(data as ResultadoConciliacao)}`);
+}
+
+export async function confirmarBoleto(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {
+  const supabase = await clienteFinanceiro();
+  if (!supabase) return erro("Só a administração e o financeiro podem conciliar boletos.");
+  let alocacoes: { cobranca_id: string; valor: number }[];
+  try {
+    alocacoes = (JSON.parse(String(dados.get("alocacoes") ?? "[]")) as { cobranca_id: string; valor: number }[])
+      .map((a) => ({ cobranca_id: String(a.cobranca_id), valor: Math.round(Number(a.valor) * 100) / 100 }));
+  } catch {
+    return erro("Não foi possível ler a distribuição. Recarregue a página.");
+  }
+  if (!alocacoes.length) return erro("Marque pelo menos uma mensalidade.");
+  if (alocacoes.some((a) => !Number.isFinite(a.valor) || a.valor < 0)) return erro("Confira os valores distribuídos.");
+  const { error } = await supabase.rpc("confirmar_boleto", {
+    p_boleto: String(dados.get("boleto_id")), p_alocacoes: alocacoes, p_lembrar: dados.get("lembrar") === "on",
+  });
+  if (error) return mensagemDoBanco(error);
+  // o que foi aprendido pode resolver outros boletos do mesmo sacado
+  const { data } = await supabase.rpc("conciliar_boletos");
+  const r = data as ResultadoConciliacao | null;
+  voltarCom("/mensalidades/conferir", `Boleto conciliado.${r?.automaticos ? ` Com o que foi aprendido, mais ${r.automaticos} ${r.automaticos === 1 ? "boleto deu baixa" : "boletos deram baixa"}.` : ""}`);
+}
+
+export async function naoMensalidade(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {
+  const supabase = await clienteFinanceiro();
+  if (!supabase) return erro("Só a administração e o financeiro podem conciliar boletos.");
+  const { error } = await supabase.rpc("marcar_nao_mensalidade", { p_boleto: String(dados.get("boleto_id")), p_motivo: String(dados.get("motivo") ?? "") });
+  if (error) return mensagemDoBanco(error);
+  voltarCom("/mensalidades/conferir", "Boleto marcado como “não é mensalidade”.");
+}
+
+export async function desfazerConciliacao(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {
+  const supabase = await clienteFinanceiro();
+  if (!supabase) return erro("Só a administração e o financeiro podem desfazer conciliações.");
+  const { error } = await supabase.rpc("desfazer_conciliacao", { p_boleto: String(dados.get("boleto_id")), p_motivo: String(dados.get("motivo") ?? "") });
+  if (error) return mensagemDoBanco(error);
+  voltarCom("/mensalidades/conferir", "Conciliação desfeita. O boleto voltou para a fila e as mensalidades voltaram a ficar em aberto.");
+}
+
+/** Procura atletas pelo nome (ou pelo nome de quem é responsável) com as mensalidades em aberto. */
+export async function buscarAtletasAbertas(q: string): Promise<AtletaComAbertas[]> {
+  const supabase = await clienteFinanceiro();
+  const termo = normalizar(q).replace(/[%_,()]/g, " ").trim();
+  if (!supabase || termo.length < 2) return [];
+  const [{ data: porNome }, { data: resps }] = await Promise.all([
+    supabase.from("atletas").select("id").ilike("nome_normalizado", `%${termo}%`).limit(15),
+    supabase.from("responsaveis").select("id").ilike("nome_normalizado", `%${termo}%`).limit(15),
+  ]);
+  let ids = (porNome ?? []).map((a) => a.id as string);
+  if (resps?.length) {
+    const { data: lig } = await supabase.from("atleta_responsaveis").select("atleta_id").in("responsavel_id", resps.map((r) => r.id));
+    ids = [...new Set([...ids, ...(lig ?? []).map((l) => l.atleta_id as string)])];
+  }
+  return carregarAtletasAbertas(supabase, ids.slice(0, 15));
+}
+
+export async function salvarLimiares(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {
+  const usuario = await usuarioAtual();
+  if (usuario.papel !== "admin") return erro("Só a administração muda os limiares.");
+  const alto = Number(String(dados.get("alto")).replace(",", ".")) / 100;
+  const medio = Number(String(dados.get("medio")).replace(",", ".")) / 100;
+  if (!(alto > 0 && alto <= 1 && medio > 0 && medio < alto)) return erro("Use números de 1 a 100, com o limiar da baixa automática maior que o da sugestão.");
+  const supabase = await criarClienteServidor();
+  const { error } = await supabase.from("configuracoes").upsert([
+    { chave: "conciliacao_limiar_alto", valor: alto, descricao: "A partir desta confiança, a baixa é automática" },
+    { chave: "conciliacao_limiar_medio", valor: medio, descricao: "A partir desta confiança, vai para a fila com sugestão" },
+  ]);
+  if (error) return erro("Não foi possível salvar. Tente de novo.");
+  revalidatePath("/mensalidades/conferir");
+  return ok("Limiares salvos. Valem para as próximas conciliações.");
 }

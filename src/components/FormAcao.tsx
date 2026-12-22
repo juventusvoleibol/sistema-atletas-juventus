@@ -6,7 +6,7 @@ import { useConfirmacao } from "./Confirmacao";
 
 type Props = {
   acao: (estado: EstadoAcao, dados: FormData) => Promise<EstadoAcao>;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   rotulo: string;
   rotuloEnviando?: string;
   /** Pergunta antes de enviar (ex.: exclusões) */

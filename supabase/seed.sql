@@ -128,7 +128,8 @@ insert into public.campos_definicao (chave, rotulo, tipo, opcoes, obrigatorio, e
 -- ---------------------------------------------------------------------
 insert into public.configuracoes (chave, valor, descricao) values
   ('conciliacao_limiar_alto',  '0.85', 'A partir desta confiança, a baixa é automática'),
-  ('conciliacao_limiar_medio', '0.60', 'A partir desta confiança, vai para a fila com sugestão');
+  ('conciliacao_limiar_medio', '0.60', 'A partir desta confiança, vai para a fila com sugestão')
+on conflict (chave) do nothing;
 
 -- Treinador de teste ligado a duas turmas do Competitivo feminino
 insert into public.turma_treinadores (turma_id, perfil_id)
