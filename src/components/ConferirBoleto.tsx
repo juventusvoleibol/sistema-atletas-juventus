@@ -17,6 +17,13 @@ export type BoletoFila = {
 
 const centavos = (n: number) => Math.round(n * 100);
 const texto = (n: number) => (n / 100).toFixed(2).replace(".", ",");
+/** "95", "95,5", "1.234,56" ou "95.50" → centavos; vazio ou inválido → null */
+function lerCentavos(t: string): number | null {
+  if (!t.trim()) return null;
+  const normal = t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t;
+  const v = Number(normal);
+  return Number.isFinite(v) ? Math.round(v * 100) : null;
+}
 
 /**
  * Um boleto da fila "A conferir": a sugestão vem marcada; a pessoa confere, troca ou acrescenta
@@ -29,6 +36,7 @@ export function ConferirBoleto({ boleto, atletas: iniciais, marcadas: marcadasIn
   const [atletas, setAtletas] = useState(iniciais);
   // valores em centavos; null = automático (cada mês com a mensalidade; a diferença fica no último)
   const [marcadas, setMarcadas] = useState<Map<string, number | null>>(new Map(marcadasIniciais.map((m) => [m.cobranca_id, null])));
+  const [digitando, setDigitando] = useState<Map<string, string>>(new Map());
   const [busca, setBusca] = useState("");
   const [achadas, setAchadas] = useState<AtletaComAbertas[] | null>(null);
   const [buscando, iniciar] = useTransition();
@@ -88,11 +96,16 @@ export function ConferirBoleto({ boleto, atletas: iniciais, marcadas: marcadasIn
               {marcadas.has(c.id) && (
                 <input
                   className="valor-alocado" inputMode="decimal" aria-label={`Valor para ${competenciaCurta(c.competencia)}`}
-                  value={texto(valores.get(c.id) ?? 0)}
+                  // enquanto digita, o campo mostra exatamente o que foi digitado; ao sair, volta ao formato 0,00
+                  value={digitando.get(c.id) ?? texto(valores.get(c.id) ?? 0)}
+                  onFocus={(e) => e.target.select()}
                   onChange={(e) => {
-                    const v = Number(e.target.value.replace(/\./g, "").replace(",", "."));
-                    setMarcadas((m) => new Map(m).set(c.id, Number.isFinite(v) ? Math.round(v * 100) : 0));
+                    const t = e.target.value.replace(/[^\d.,]/g, "");
+                    setDigitando((d) => new Map(d).set(c.id, t));
+                    const v = lerCentavos(t);
+                    if (v !== null) setMarcadas((m) => new Map(m).set(c.id, v));
                   }}
+                  onBlur={() => setDigitando((d) => { const n = new Map(d); n.delete(c.id); return n; })}
                 />
               )}
             </label>
