@@ -56,3 +56,6 @@ sicoob*.pdf
 *.csv
 # Exceção: arquivos FICTÍCIOS de teste podem ser versionados
 !**/ficticios/**
+
+# SQL gerado para criar o banco de produção (node scripts/gerar-sql-producao.mjs)
+/producao-sql/

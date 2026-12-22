@@ -41,6 +41,7 @@ begin
 end;
 $$;
 
+-- >>> INÍCIO DOS DADOS DE PRODUÇÃO (reais, sem nada fictício; usados por scripts/gerar-sql-producao.mjs)
 -- ---------------------------------------------------------------------
 -- Temporadas: cobrança de janeiro a dezembro, vencimento no dia 10
 -- ---------------------------------------------------------------------
@@ -130,6 +131,7 @@ insert into public.configuracoes (chave, valor, descricao) values
   ('conciliacao_limiar_alto',  '0.85', 'A partir desta confiança, a baixa é automática'),
   ('conciliacao_limiar_medio', '0.60', 'A partir desta confiança, vai para a fila com sugestão')
 on conflict (chave) do nothing;
+-- <<< FIM DOS DADOS DE PRODUÇÃO
 
 -- Comissão técnica FICTÍCIA. A pessoa treinadora de teste tem login e está ligada a duas turmas do Competitivo feminino.
 insert into public.comissao_tecnica (id, nome, funcao, celular, cpf, data_nascimento, email, perfil_id) values

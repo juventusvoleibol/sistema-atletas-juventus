@@ -676,3 +676,12 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Criação de login pelo admin (aba Usuários) fica para depois, por decisão do dono.
 - Campo de valor na fila A conferir aceita digitação livre e formata ao sair; janela "Ver cadastro" na fila.
 
+### Etapa 8 (revisão de segurança), 22/12/2026
+- Varredura do banco: todas as tabelas com RLS e regras; nenhuma regra para quem não está logado nem regra "libera tudo"; funções com `search_path` fixo; visões com `security_invoker`; as 3 funções com privilégio especial (`papel_atual`, `auditar`, `excluir_atleta_lgpd`) conferem o perfil.
+- **Segunda camada** (migração `seguranca`): o papel `anon` (sem login) não tem acesso direto a nenhuma tabela, visão ou função, nem às criadas no futuro; funções só para usuários logados. Teste `seguranca.test.sql` falha se uma migração futura quebrar essas regras.
+- Auditoria passa a registrar as **alterações** de boletos (decisões da conciliação); a importação em si não gera linhas.
+- Teste pela API (sem login e com cada perfil): sem login nada é lido, gravado ou chamado; treinador não vê dinheiro, histórico nem listas geradas; usuário desativado não vê nada.
+- Código e histórico do git sem chaves secretas; a chave secreta não é usada pelo sistema; nenhum arquivo real versionado.
+- Cabeçalhos de segurança em todas as páginas (não abre dentro de outro site, `nosniff`, HSTS, sem indexação por buscadores, sem anunciar a tecnologia).
+- **Produção:** `node scripts/gerar-sql-producao.mjs` gera `producao-sql/1-estrutura.sql` (todas as migrações) e `2-dados-iniciais.sql` (núcleos, turmas, preços, temporada, categorias, campos e limiares, marcados em `seed.sql` entre `>>> INÍCIO` e `<<< FIM DOS DADOS DE PRODUÇÃO`; o script recusa se houver algo fictício). Passo a passo completo em `docs/checklist-producao.md`.
+
