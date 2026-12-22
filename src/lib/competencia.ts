@@ -54,3 +54,11 @@ export const SITUACOES_COBRANCA: Record<string, { rotulo: string; classe: string
   isenta: { rotulo: "Isenta", classe: "neutro" },
   cancelada: { rotulo: "Cancelada", classe: "neutro" },
 };
+
+export const FORMAS_PAGAMENTO: Record<string, string> = {
+  pix: "Pix",
+  dinheiro: "Dinheiro",
+  transferencia: "Transferência",
+  outro: "Outro",
+  boleto: "Boleto",
+};

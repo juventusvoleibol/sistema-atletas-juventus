@@ -641,3 +641,10 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Matrícula afastada ou desligada depois de gerada a cobrança: a cobrança continua; cancelar ou isentar fica na etapa 7b.
 - **Permissões explícitas em toda migração** (problema encontrado no juventus-dev): no projeto da nuvem, objetos novos (visões, funções) não ganham acesso automático para `authenticated`. Toda migração que cria visão ou função usada pelo site precisa de `grant select`/`grant execute` explícito. O RLS das tabelas continua protegendo os dados.
 
+### Etapa 7b (baixa manual), 22/12/2026
+- **Registrar pagamento** (Pix, dinheiro, transferência, outro): na lista "Em aberto" do painel (botão "Pagou"), na ficha da atleta e na aba Baixa manual (busca pela atleta ou pela pessoa responsável). Escolhe um ou mais meses em aberto; o valor vem com a soma e é editável; data não pode ser futura. Função `registrar_pagamento_manual` (o valor é distribuído pelos meses, do mais antigo ao mais novo; a sobra fica no último).
+- **Desfazer** não apaga: marca o pagamento como desfeito (quem, quando, motivo obrigatório) e reabre os meses. Fica riscado na lista "Últimos pagamentos manuais". Pagamento por boleto não é desfeito por aqui.
+- **Isentar** e **cancelar** um mês em aberto, com motivo (fica na cobrança); **reabrir** um mês isento ou cancelado.
+- **Baixa em lote** (aba Baixa manual → "Baixa em lote"): escolhe o mês e o núcleo, marca quem já pagou e grava um pagamento por atleta com o valor da mensalidade. Feita para janeiro de 2027.
+- Treinador não chama nenhuma dessas funções (o banco recusa) e não vê pagamentos.
+

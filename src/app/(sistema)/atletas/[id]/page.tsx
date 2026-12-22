@@ -7,7 +7,10 @@ import { carregarApoioFormulario, descreverHistorico, valorParaFormulario } from
 import { formatarReal, valorParaCampo } from "@/lib/formato";
 import { calcularMensalidade, descreverDesconto, type TipoDesconto } from "@/lib/mensalidade";
 import { formatarCpf, formatarData } from "@/lib/normalizacao";
-import { nomeCompetencia, SITUACOES_COBRANCA } from "@/lib/competencia";
+import { AcaoComMotivo } from "@/components/AcaoComMotivo";
+import { RegistrarPagamento } from "@/components/RegistrarPagamento";
+import { FORMAS_PAGAMENTO, hojeIso, nomeCompetencia, SITUACOES_COBRANCA } from "@/lib/competencia";
+import { alterarSituacaoCobranca, desfazerPagamento } from "../../mensalidades/actions";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/usuario";
 import { excluirAtletaDefinitivo, salvarAtleta } from "../actions";
@@ -47,9 +50,12 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
     }
   }
   const mensalidade = calcularMensalidade(preco, financeiro?.desconto_tipo, financeiro?.desconto_valor);
-  type CobrancaFicha = { id: string; competencia: string; vencimento: string; valor_tabela: number; desconto: number; valor_esperado: number; situacao_atual: string };
+  type CobrancaFicha = {
+    id: string; competencia: string; vencimento: string; valor_tabela: number; desconto: number; valor_esperado: number; situacao_atual: string;
+    observacao: string | null; pagamento_id: string | null; pagamento_forma: string | null; pagamento_data: string | null;
+  };
   const cobrancas: CobrancaFicha[] = verFinanceiro
-    ? (((await supabase.from("vw_cobrancas").select("id, competencia, vencimento, valor_tabela, desconto, valor_esperado, situacao_atual")
+    ? (((await supabase.from("vw_cobrancas").select("id, competencia, vencimento, valor_tabela, desconto, valor_esperado, situacao_atual, observacao, pagamento_id, pagamento_forma, pagamento_data")
         .eq("atleta_id", id).order("competencia", { ascending: false })).data ?? []) as CobrancaFicha[])
     : [];
 
@@ -156,10 +162,17 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
 
       {verFinanceiro && (
         <div className="bloco rolagem">
-          <h2>Mensalidades</h2>
+          <div className="cabecalho-bloco">
+            <h2>Mensalidades</h2>
+            <RegistrarPagamento
+              atletaId={id} atletaNome={atleta.nome} volta={`/atletas/${id}`} hoje={hojeIso()} classeBotao="botao principal pequeno"
+              cobrancas={cobrancas.filter((c) => c.situacao_atual === "em_aberto" || c.situacao_atual === "em_atraso")
+                .map((c) => ({ id: c.id, competencia: c.competencia, valor: Number(c.valor_esperado), atraso: c.situacao_atual === "em_atraso" }))}
+            />
+          </div>
           {cobrancas.length ? (
             <table>
-              <thead><tr><th>Mês</th><th className="n">Valor</th><th>Situação</th><th className="ocultar-movel">Vencimento</th><th className="ocultar-movel">Forma</th></tr></thead>
+              <thead><tr><th>Mês</th><th className="n">Valor</th><th>Situação</th><th className="ocultar-movel">Vencimento</th><th className="ocultar-movel">Pagamento</th><th><span className="sr-only">Ações</span></th></tr></thead>
               <tbody>
                 {cobrancas.map((c) => {
                   const s = SITUACOES_COBRANCA[c.situacao_atual] ?? { rotulo: c.situacao_atual, classe: "neutro" };
@@ -167,9 +180,49 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
                     <tr key={c.id}>
                       <td>{nomeCompetencia(c.competencia)}</td>
                       <td className="n">{formatarReal(c.valor_esperado)}{Number(c.desconto) > 0 && <div className="fraco" style={{ fontSize: 12 }}>tabela {formatarReal(c.valor_tabela)}</div>}</td>
-                      <td><span className={`selo ${s.classe}`}>{s.rotulo}</span></td>
+                      <td>
+                        <span className={`selo ${s.classe}`}>{s.rotulo}</span>
+                        {c.observacao && <div className="fraco" style={{ fontSize: 12 }}>{c.observacao}</div>}
+                      </td>
                       <td className="ocultar-movel fraco">{formatarData(c.vencimento)}</td>
-                      <td className="ocultar-movel fraco">—</td>
+                      <td className="ocultar-movel fraco">
+                        {c.pagamento_forma ? `${FORMAS_PAGAMENTO[c.pagamento_forma] ?? c.pagamento_forma}, ${formatarData(c.pagamento_data!)}` : "—"}
+                      </td>
+                      <td>
+                        <div className="acoes-linha">
+                          {(c.situacao_atual === "em_aberto" || c.situacao_atual === "em_atraso") && (
+                            <>
+                              <AcaoComMotivo
+                                acao={alterarSituacaoCobranca} rotulo="Isentar" titulo={`Isentar ${nomeCompetencia(c.competencia)}`}
+                                explicacao="O mês deixa de ser cobrado desta atleta. Dá para reabrir depois." exemplo="Ex.: bolsa do mês, lesão"
+                                ocultos={{ cobranca_id: c.id, situacao: "isenta", volta: `/atletas/${id}` }}
+                              />
+                              <AcaoComMotivo
+                                acao={alterarSituacaoCobranca} rotulo="Cancelar" titulo={`Cancelar ${nomeCompetencia(c.competencia)}`} perigo
+                                explicacao="A cobrança fica cancelada pelo clube (por exemplo, gerada por engano). Dá para reabrir depois."
+                                exemplo="Ex.: atleta saiu antes do mês"
+                                ocultos={{ cobranca_id: c.id, situacao: "cancelada", volta: `/atletas/${id}` }}
+                              />
+                            </>
+                          )}
+                          {c.situacao_atual === "paga" && c.pagamento_id && c.pagamento_forma !== "boleto" && (
+                            <AcaoComMotivo
+                              acao={desfazerPagamento} rotulo="Desfazer" titulo="Desfazer pagamento" perigo
+                              explicacao="Os meses deste pagamento voltam a ficar em aberto. O registro continua guardado, com quem desfez e o motivo."
+                              exemplo="Ex.: lançado na atleta errada"
+                              ocultos={{ pagamento_id: c.pagamento_id, volta: `/atletas/${id}` }}
+                            />
+                          )}
+                          {(c.situacao_atual === "isenta" || c.situacao_atual === "cancelada") && (
+                            <FormAcao acao={alterarSituacaoCobranca} rotulo="Reabrir" rotuloEnviando="Reabrindo…" classeBotao="botao discreto pequeno"
+                              confirmar={`${nomeCompetencia(c.competencia)} volta a ficar em aberto.`}>
+                              <input type="hidden" name="cobranca_id" value={c.id} />
+                              <input type="hidden" name="situacao" value="em_aberto" />
+                              <input type="hidden" name="volta" value={`/atletas/${id}`} />
+                            </FormAcao>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}

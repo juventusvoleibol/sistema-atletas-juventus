@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FormAcao } from "@/components/FormAcao";
-import { competenciaCurta, competenciaPadrao, competenciasDisponiveis, lerCompetencia, nomeCompetencia } from "@/lib/competencia";
+import { RegistrarPagamento, type CobrancaAberta } from "@/components/RegistrarPagamento";
+import { competenciaCurta, competenciaPadrao, competenciasDisponiveis, hojeIso, lerCompetencia, nomeCompetencia } from "@/lib/competencia";
 import { anoAtual, formatarReal } from "@/lib/formato";
 import { ordenarTurmas } from "@/lib/ordem";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -50,10 +51,11 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
   const pct = (n: number) => `${(n / base) * 100}%`;
 
   // Lista de quem está em aberto: uma linha por atleta, com os meses e o total
-  const porAtleta = new Map<string, { nome: string; nucleo: string; meses: string[]; total: number; atraso: boolean }>();
+  const porAtleta = new Map<string, { nome: string; nucleo: string; meses: string[]; total: number; atraso: boolean; cobrancas: CobrancaAberta[] }>();
   for (const c of (emAberto ?? []) as Cobranca[]) {
     if (!c.atleta_id) continue;
-    const item = porAtleta.get(c.atleta_id) ?? { nome: c.atleta_nome ?? "", nucleo: c.nucleo_nome ?? "", meses: [], total: 0, atraso: false };
+    const item = porAtleta.get(c.atleta_id) ?? { nome: c.atleta_nome ?? "", nucleo: c.nucleo_nome ?? "", meses: [], total: 0, atraso: false, cobrancas: [] };
+    item.cobrancas.push({ id: c.id, competencia: c.competencia, valor: Number(c.valor_esperado), atraso: c.situacao_atual === "em_atraso" });
     item.meses.push(competenciaCurta(c.competencia));
     item.total += Number(c.valor_esperado);
     item.atraso ||= c.situacao_atual === "em_atraso";
@@ -67,6 +69,8 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
   }
   const lista = [...porAtleta.entries()].sort((a, b) => b[1].meses.length - a[1].meses.length || a[1].nome.localeCompare(b[1].nome, "pt-BR"));
   const totalAberto = lista.reduce((t, [, v]) => t + v.total, 0);
+  const volta = `/mensalidades?${new URLSearchParams({ competencia: competencia.slice(0, 7), ...(nucleo ? { nucleo } : {}), ...(turma ? { turma } : {}) })}`;
+  const hoje = hojeIso();
 
   return (
     <>
@@ -156,7 +160,7 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
           {lista.length ? `${lista.length} ${lista.length === 1 ? "atleta" : "atletas"}, total de ${formatarReal(totalAberto)}. Só lista: o sistema não envia cobranças.` : ""}
         </p>
         <table>
-          <thead><tr><th>Atleta</th><th className="ocultar-movel">Núcleo</th><th>Responsável financeiro</th><th className="ocultar-movel">Telefone</th><th>Meses</th><th className="n">Valor</th></tr></thead>
+          <thead><tr><th>Atleta</th><th className="ocultar-movel">Núcleo</th><th>Responsável financeiro</th><th className="ocultar-movel">Telefone</th><th>Meses</th><th className="n">Valor</th><th><span className="sr-only">Ações</span></th></tr></thead>
           <tbody>
             {lista.length ? lista.map(([id, a]) => {
               const r = responsaveis.get(id);
@@ -168,9 +172,10 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
                   <td className="ocultar-movel fraco">{r?.celular ?? "—"}</td>
                   <td><span className={`selo ${a.atraso ? "atraso" : "neutro"}`}>{a.meses.join(", ")}</span></td>
                   <td className="n">{formatarReal(a.total)}</td>
+                  <td className="n"><RegistrarPagamento atletaId={id} atletaNome={a.nome} cobrancas={a.cobrancas} volta={volta} hoje={hoje} rotulo="Pagou" /></td>
                 </tr>
               );
-            }) : <tr><td colSpan={6} className="vazio">Ninguém em aberto até este mês.</td></tr>}
+            }) : <tr><td colSpan={7} className="vazio">Ninguém em aberto até este mês.</td></tr>}
           </tbody>
         </table>
       </div>

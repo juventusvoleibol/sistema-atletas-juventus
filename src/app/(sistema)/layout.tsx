@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Marca } from "@/components/Marca";
+import { AvisoDaUrl } from "@/components/AvisoDaUrl";
 import { MenuLateral } from "@/components/MenuLateral";
 import { menuDoPapel, NOMES_PAPEIS } from "@/lib/perfis";
 import { usuarioAtual } from "@/lib/usuario";
@@ -42,7 +43,10 @@ async function Moldura({ children }: { children: React.ReactNode }) {
           <form action={sair}><button className="link">Sair</button></form>
         </div>
       </aside>
-      <main>{children}</main>
+      <main>
+        <AvisoDaUrl />
+        {children}
+      </main>
     </div>
   );
 }
