@@ -58,7 +58,8 @@ export default async function AConferir() {
           };
           const aindaAbertas = new Set(atletas.flatMap((a) => a.cobrancas.map((c) => c.id)));
           const marcadas = s.preselecionar ? (s.alocacoes ?? []).filter((x) => aindaAbertas.has(x.cobranca_id)) : [];
-          return <ConferirBoleto key={b.id} boleto={boleto} atletas={atletas} marcadas={marcadas} />;
+          // a chave muda quando a sugestão muda (ex.: depois de "Conciliar de novo"), para a marcação acompanhar
+          return <ConferirBoleto key={`${b.id}:${JSON.stringify(s.atletas?.map((a) => a.id))}:${marcadas.map((m) => m.cobranca_id).join()}`} boleto={boleto} atletas={atletas} marcadas={marcadas} />;
         }) : (
           <p className="vazio" style={{ margin: 0 }}>Nada a conferir. <Link href="/mensalidades/importar" className="link">Importar relatório do Sicoob</Link></p>
         )}

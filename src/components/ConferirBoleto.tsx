@@ -8,6 +8,7 @@ import { formatarReal } from "@/lib/formato";
 import { formatarData } from "@/lib/normalizacao";
 import { AcaoComMotivo } from "./AcaoComMotivo";
 import { FormAcao } from "./FormAcao";
+import { VerCadastro } from "./VerCadastro";
 
 export type BoletoFila = {
   id: string; sacado: string; nossoNumero: string; vencimento: string | null; dataPagamento: string;
@@ -78,7 +79,7 @@ export function ConferirBoleto({ boleto, atletas: iniciais, marcadas: marcadasIn
 
       {atletas.length ? atletas.map((a) => (
         <fieldset key={a.id} className="meses-pagamento">
-          <legend>{a.nome}{a.nucleo && <span className="fraco"> · {a.nucleo}</span>}</legend>
+          <legend>{a.nome}{a.nucleo && <span className="fraco"> · {a.nucleo}</span>} · <VerCadastro atletaId={a.id} /></legend>
           {a.cobrancas.length ? a.cobrancas.map((c) => (
             <label key={c.id} className="caixa">
               <input type="checkbox" checked={marcadas.has(c.id)} onChange={() => alternar(c.id)} />
@@ -110,7 +111,8 @@ export function ConferirBoleto({ boleto, atletas: iniciais, marcadas: marcadasIn
           {achadas.length ? achadas.map((a) => (
             <li key={a.id}>
               <button type="button" className="link" onClick={() => acrescentar(a)}>{a.nome}</button>
-              <span className="fraco"> · {a.nucleo ?? "sem núcleo"} · {a.cobrancas.length ? a.cobrancas.map((c) => competenciaCurta(c.competencia)).join(", ") : "nada em aberto"}</span>
+              <span className="fraco"> · {a.nucleo ?? "sem núcleo"} · {a.cobrancas.length ? a.cobrancas.map((c) => competenciaCurta(c.competencia)).join(", ") : "nada em aberto"} · </span>
+              <VerCadastro atletaId={a.id} />
             </li>
           )) : <li className="fraco">Ninguém encontrado.</li>}
         </ul>

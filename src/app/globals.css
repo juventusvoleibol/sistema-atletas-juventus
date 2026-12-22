@@ -341,3 +341,13 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 .distribuicao.diferente { color: var(--bordo); font-weight: 500; }
 .achadas { list-style: none; padding: 0; margin: 0 0 10px; font-size: 14px; }
 .achadas li { padding: 4px 0; }
+.ver-cadastro { font-size: 13px; }
+.cadastro-janela { max-height: calc(100vh - 40px); }
+.cadastro-janela .confirmacao-corpo { max-height: calc(100vh - 44px); overflow: auto; }
+.resumo-dados { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin: 0 0 6px; }
+.resumo-dados dt { font-size: 12px; color: var(--suave); }
+.resumo-dados dd { margin: 2px 0 0; }
+@media (max-width: 600px) { .resumo-dados { grid-template-columns: 1fr; } }
+.resumo-lista { list-style: none; padding: 0; margin: 0; }
+.resumo-lista li { padding: 6px 0; border-bottom: 1px solid var(--linha); }
+.resumo-tabela td { padding: 6px 10px 6px 0; font-size: 14px; }

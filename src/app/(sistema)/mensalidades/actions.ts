@@ -284,3 +284,39 @@ export async function salvarLimiares(_: EstadoAcao, dados: FormData): Promise<Es
   revalidatePath("/mensalidades/conferir");
   return ok("Limiares salvos. Valem para as próximas conciliações.");
 }
+
+export type ResumoAtleta = {
+  id: string; nome: string; cpf: string | null; nascimento: string | null; nucleo: string | null; turma: string | null; categoria: string | null;
+  matricula: { temporada: number; situacao: string; entrada: string | null } | null;
+  responsaveis: { nome: string; parentesco: string; cpf: string | null; celular: string | null; email: string | null; financeiro: boolean }[];
+  desconto: { tipo: string | null; valor: number | null; motivo: string | null } | null;
+  mensalidades: { competencia: string; valor: number; situacao: string; forma: string | null; data: string | null }[];
+  sacados: string[];
+};
+
+/** Resumo do cadastro para conferir na fila (janela por cima da tela). */
+export async function resumoAtleta(id: string): Promise<ResumoAtleta | null> {
+  const supabase = await clienteFinanceiro();
+  if (!supabase || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [{ data: a }, { data: mat }, { data: lig }, { data: fin }, { data: cobs }, { data: vinc }] = await Promise.all([
+    supabase.from("vw_atletas").select("id, nome, cpf, data_nascimento, nucleo_nome, turma_nome, categoria_nome").eq("id", id).maybeSingle(),
+    supabase.from("matriculas").select("temporada, situacao, data_entrada").eq("atleta_id", id).order("temporada", { ascending: false }).limit(1).maybeSingle(),
+    supabase.from("atleta_responsaveis").select("parentesco, financeiro, responsaveis(nome, cpf, celular, email)").eq("atleta_id", id),
+    supabase.from("atleta_financeiro").select("desconto_tipo, desconto_valor, desconto_motivo").eq("atleta_id", id).maybeSingle(),
+    supabase.from("vw_cobrancas").select("competencia, valor_esperado, situacao_atual, pagamento_forma, pagamento_data").eq("atleta_id", id).order("competencia", { ascending: false }).limit(12),
+    supabase.from("vinculo_sacado_atletas").select("vinculos_sacado(sacado_normalizado)").eq("atleta_id", id),
+  ]);
+  if (!a) return null;
+  type R = { nome: string; cpf: string | null; celular: string | null; email: string | null };
+  return {
+    id, nome: a.nome as string, cpf: a.cpf as string | null, nascimento: a.data_nascimento as string | null,
+    nucleo: a.nucleo_nome as string | null, turma: a.turma_nome as string | null, categoria: a.categoria_nome as string | null,
+    matricula: mat ? { temporada: mat.temporada as number, situacao: mat.situacao as string, entrada: mat.data_entrada as string | null } : null,
+    responsaveis: (lig ?? []).map((l) => ({ ...(l.responsaveis as unknown as R), parentesco: l.parentesco as string, financeiro: l.financeiro as boolean }))
+      .sort((x, y) => Number(y.financeiro) - Number(x.financeiro)),
+    desconto: fin ? { tipo: fin.desconto_tipo as string | null, valor: fin.desconto_valor as number | null, motivo: fin.desconto_motivo as string | null } : null,
+    mensalidades: (cobs ?? []).map((c) => ({ competencia: c.competencia as string, valor: Number(c.valor_esperado), situacao: c.situacao_atual as string,
+      forma: c.pagamento_forma as string | null, data: c.pagamento_data as string | null })),
+    sacados: (vinc ?? []).map((v) => (v.vinculos_sacado as unknown as { sacado_normalizado: string } | null)?.sacado_normalizado).filter((s): s is string => !!s),
+  };
+}
