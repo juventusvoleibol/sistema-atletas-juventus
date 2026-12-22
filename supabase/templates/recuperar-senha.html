@@ -1,4 +1,5 @@
 <p>Olá,</p>
 <p>Recebemos um pedido para criar uma nova senha no sistema da escolinha de vôlei da Juventus.</p>
-<p><a href="{{ .ConfirmationURL }}">Criar nova senha</a></p>
+<p><a href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&type=recovery&proximo=/redefinir-senha">Criar nova senha</a></p>
+<p>O link vale por 1 hora e pode ser aberto em qualquer aparelho.</p>
 <p>Se você não pediu, ignore este e-mail: sua senha continua a mesma.</p>

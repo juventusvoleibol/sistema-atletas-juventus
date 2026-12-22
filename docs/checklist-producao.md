@@ -52,7 +52,9 @@ continua existindo só para testes, com dados fictícios. Siga na ordem e marque
         ou o endereço `.vercel.app` de produção);
       - *Redirect URLs*: o mesmo endereço seguido de `/auth/callback`.
 - [ ] **E-mail de recuperação de senha em português:** *Authentication* → *Emails* → *Reset password*:
-      assunto "Juventus Vôlei: criar nova senha" e o corpo de `supabase/templates/recuperar-senha.html`.
+      assunto "Juventus Vôlei: criar nova senha" e o corpo de `supabase/templates/recuperar-senha.html`
+      (o link aponta para `/auth/confirmar`, que funciona mesmo se a pessoa abrir o e-mail em outro aparelho).
+      **Sem isso, o link do e-mail padrão volta para o endereço errado ou só funciona no mesmo navegador.**
 - [ ] **Envio de e-mails (SMTP próprio):** o envio padrão do Supabase serve só para testes (limite
       muito baixo). Para a recuperação de senha funcionar de verdade, configurar um SMTP em
       *Authentication* → *Emails* → *SMTP Settings*: de preferência um e-mail do domínio do clube

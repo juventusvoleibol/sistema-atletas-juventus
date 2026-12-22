@@ -9,6 +9,16 @@ const ROTAS_PUBLICAS = ["/login", "/recuperar-senha", "/auth"];
  * quem não estiver logado.
  */
 export async function proxy(request: NextRequest) {
+  // Erro de link de e-mail devolvido pelo Supabase (ex.: link vencido ou já usado):
+  // mostra a mensagem certa no login em vez de uma página sem explicação
+  if (request.nextUrl.searchParams.has("error_code") && !request.nextUrl.pathname.startsWith("/login")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "?erro=link";
+    url.hash = "";
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
