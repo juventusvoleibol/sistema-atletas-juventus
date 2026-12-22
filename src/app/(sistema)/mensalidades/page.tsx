@@ -36,7 +36,7 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
     .eq("situacao", "em_aberto").lte("competencia", competencia).order("competencia");
   if (nucleo) { doMes = doMes.eq("nucleo_id", nucleo); abertas = abertas.eq("nucleo_id", nucleo); }
   if (turma) { doMes = doMes.eq("turma_id", turma); abertas = abertas.eq("turma_id", turma); }
-  const [{ data: cobrancasMes }, { data: emAberto }, { count: totalMes }] = await Promise.all([
+  const [{ data: cobrancasMes, error: erroMes }, { data: emAberto, error: erroAberto }, { count: totalMes }] = await Promise.all([
     doMes.limit(5000),
     abertas.limit(10000),
     supabase.from("cobrancas").select("id", { count: "exact", head: true }).eq("competencia", competencia),
@@ -89,6 +89,12 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
         <button className="botao">Ver</button>
         {(nucleo || turma) && <Link href={`/mensalidades?competencia=${competencia.slice(0, 7)}`} className="link" style={{ alignSelf: "center" }}>Limpar</Link>}
       </form>
+
+      {(erroMes || erroAberto) && (
+        <div className="aviso erro" role="alert">
+          Não foi possível ler as cobranças. Avise quem cuida do sistema e mande esta mensagem: {(erroMes ?? erroAberto)?.message}
+        </div>
+      )}
 
       {busca.geradas !== undefined && (
         <div className="aviso" role="status">
