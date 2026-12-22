@@ -18,9 +18,9 @@ export default async function LayoutMensalidades({ children }: { children: React
       <div className="topo">
         <div>
           <h1>Mensalidades</h1>
-          <p className="sub">Cobranças de cada mês, pelos boletos do Sicoob e pelas baixas manuais.</p>
+          <p className="sub">Cobranças de cada mês, pelos boletos do banco e pelas baixas manuais.</p>
         </div>
-        <div className="acoes"><Link href="/mensalidades/importar" className="botao">Importar relatório do Sicoob</Link></div>
+        <div className="acoes"><Link href="/mensalidades/importar" className="botao">Importar relatório do banco</Link></div>
       </div>
       <Abas abas={ABAS} />
       {/* o visual anterior continua disponível: a escolha fica guardada neste navegador */}

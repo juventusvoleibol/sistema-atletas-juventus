@@ -113,8 +113,8 @@ async function gerar(SUFIXO, GRUPOS, INI, FIM) {
     linhas.push([`Total do grupo: ${soma(boletos)}`, `Qtd. de títulos: ${boletos.length}`]);
   }
   const largura = Math.max(...linhas.map((l) => l.length));
-  await writeExcelFile(linhas.map((l) => Array.from({ length: largura }, (_, i) => (l[i] ? { value: l[i] } : null)))).toFile(`${PASTA}/sicoob-relatorio-ficticio${SUFIXO}.xlsx`);
-  writeFileSync(`${PASTA}/sicoob-relatorio-ficticio${SUFIXO}.csv`, linhas.map((l) => l.map((c) => `"${c}"`).join(";")).join("\n"));
+  await writeExcelFile(linhas.map((l) => Array.from({ length: largura }, (_, i) => (l[i] ? { value: l[i] } : null)))).toFile(`${PASTA}/relatorio-banco-ficticio${SUFIXO}.xlsx`);
+  writeFileSync(`${PASTA}/relatorio-banco-ficticio${SUFIXO}.csv`, linhas.map((l) => l.map((c) => `"${c}"`).join(";")).join("\n"));
 
   // PDF no layout do relatório real do Sicoobnet (Relatório - Títulos por Período):
   // cabeçalho com rótulos, título do grupo ("11-BAIXA POR DECURSO DE PRAZO") antes de cada tabela,
@@ -157,8 +157,8 @@ async function gerar(SUFIXO, GRUPOS, INI, FIM) {
     linhaCab(["Tipo Consulta:", "Liquidação e baixa", 300], ["Data Inicial:", INI, 220], ["Data Final:", FIM, 200]),
     linhaCab(["Conta Corrente:", "0000000", 520], ["Cod. Contrato:", "0000000", 200]),
     ...grupos));
-  writeFileSync(`${PASTA}/sicoob-relatorio-ficticio${SUFIXO}.pdf`, await renderToBuffer(doc));
-  console.log(`Gerado: ${PASTA}/sicoob-relatorio-ficticio${SUFIXO} (.pdf, .xlsx, .csv)`);
+  writeFileSync(`${PASTA}/relatorio-banco-ficticio${SUFIXO}.pdf`, await renderToBuffer(doc));
+  console.log(`Gerado: ${PASTA}/relatorio-banco-ficticio${SUFIXO} (.pdf, .xlsx, .csv)`);
 }
 
 await gerar("", GRUPOS_1, "01/02/2027", "15/02/2027");

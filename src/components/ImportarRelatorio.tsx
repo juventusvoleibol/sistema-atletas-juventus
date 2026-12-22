@@ -25,7 +25,7 @@ async function sha256(bytes: ArrayBuffer) {
 }
 
 /**
- * Importação do relatório do Sicoob em 2 passos: escolher o arquivo → prévia → confirmar.
+ * Importação do relatório do banco em 2 passos: escolher o arquivo → prévia → confirmar.
  * O arquivo é lido aqui no navegador; nada vai para o servidor antes de "Importar".
  */
 export function ImportarRelatorio() {
@@ -51,7 +51,7 @@ export function ImportarRelatorio() {
       if (v.erro) { setErro(v.erro); return; }
       setLido({ nome: arquivo.name, hash, rel, boletos, existentes: new Set(v.existentes), jaImportado: v.jaImportado, meses: v.meses ?? [] });
     } catch (e) {
-      setErro(e instanceof Error && /Formato/.test(e.message) ? e.message : "Não consegui ler este arquivo. Confira se é o relatório “Títulos por Período – Liquidação e baixa” exportado do Sicoobnet.");
+      setErro(e instanceof Error && /Formato/.test(e.message) ? e.message : "Não consegui ler este arquivo. Confira se é o relatório “Títulos por Período – Liquidação e baixa” exportado do internet banking.");
     } finally {
       setLendo(false);
     }
@@ -86,9 +86,9 @@ export function ImportarRelatorio() {
   return (
     <div className="bloco">
       {janela}
-      <h2>Importar relatório do Sicoob</h2>
+      <h2>Importar relatório do banco</h2>
       <p className="fraco" style={{ marginTop: -4 }}>
-        No Sicoobnet: <b>Relatório – Títulos por Período</b>, consulta <b>Liquidação e baixa</b>. Envie a planilha (.xlsx ou .csv) ou o PDF.
+        No internet banking: <b>Relatório – Títulos por Período</b>, consulta <b>Liquidação e baixa</b>. Envie a planilha (.xlsx ou .csv) ou o PDF.
         O arquivo é lido aqui no seu computador e só é enviado quando você clicar em Importar.
       </p>
       <label className="campo" style={{ maxWidth: 520 }}>

@@ -656,7 +656,7 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Grava **todas as linhas** (`importar_relatorio_banco`, uma transação). Reimportar não duplica (Nosso Número + data); se nada for novo, nada é gravado. Grupos: 58, 68, 215 = pago; 11 = baixa por prazo; 82 = cancelado; outros = não classificado (também pelo título).
 - **Importar não dá baixa em nenhuma mensalidade**: os pagos ficam "a conferir" (aba A conferir e número "a conferir" do painel, pelo mês do vencimento) até a conciliação (7d).
 - **Layout real do PDF** (visto num print do dono em 22/12/2026): cabeçalho com rótulos (Cedente, Tipo Consulta, Data Inicial, Data Final, Conta Corrente, Cod. Contrato); título do grupo antes de cada tabela, sem espaços ("11-BAIXA POR DECURSO DE PRAZO"); títulos das colunas repetidos em cada grupo, alguns em duas linhas; colunas: Sacado, Nosso Número, Seu Número, Dt. Previsão Crédito, Vencimento, Dt. Limite Pgto, Valor (R$), Vlr. Mora, Vlr. Desc., Vlr. Outros Acresc., Dt. Baixa (ou Dt. Liquid.), Vlr. Baixado (ou Vlr. Cobrado); **sacado longo quebra em duas linhas** e os números ficam centralizados na altura da linha (o leitor junta os pedaços). Ainda não visto: a linha de total do grupo e a planilha.
-- Os arquivos fictícios estão em `testes/ficticios/sicoob-relatorio-ficticio.*` (gerados por `node scripts/gerar-relatorio-ficticio.mjs`). Validar com o relatório real (só a prévia, sem importar no juventus-dev).
+- Os arquivos fictícios estão em `testes/ficticios/relatorio-banco-ficticio.*` (gerados por `node scripts/gerar-relatorio-ficticio.mjs`). Validar com o relatório real (só a prévia, sem importar no juventus-dev).
 
 ### Etapa 7d (conciliação e fila de revisão), 22/12/2026
 - A conciliação roda **logo depois de importar** o relatório e pelo botão **Conciliar de novo** (aba A conferir), função `conciliar_boletos`.
@@ -666,7 +666,7 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Fila: a sugestão vem marcada; dá para trocar ou acrescentar atleta (busca por atleta ou responsável), escolher meses (inclusive vários meses num boleto) e dividir o valor; a soma precisa ser igual ao valor pago. **Confirmar ensina o sacado** ("Lembrar", ligado por padrão) e roda a conciliação de novo para os demais. "Não é mensalidade" pede descrição.
 - **Desfazer** (lista "Conciliados recentemente"): o pagamento fica guardado como desfeito, as mensalidades voltam a ficar em aberto e o boleto volta para a fila sem dar baixa sozinho de novo. Um boleto pode ter um pagamento desfeito e outro ativo.
 - Mensagens da fila dizem quem está sem cobrança e por quê (matrícula afastada, sem matrícula, mês não gerado) e, quando o mesmo sacado já pagou o mesmo valor diferente antes, sugerem registrar o desconto na ficha.
-- Segundo relatório fictício (`sicoob-relatorio-ficticio-2.*`, período seguinte, vencimentos de março) para testar o aprendizado e casos de fila.
+- Segundo relatório fictício (`relatorio-banco-ficticio-2.*`, período seguinte, vencimentos de março) para testar o aprendizado e casos de fila.
 - **Meses gerados automaticamente** (pedido do dono): ao importar e ao "Conciliar de novo", o sistema gera antes as cobranças dos meses pagos pelos boletos (pelo vencimento) que ainda não têm nenhuma cobrança (`gerar_meses_dos_boletos`). A prévia avisa quais meses serão gerados e quais estão fora da temporada (esses boletos ficam na fila).
 - O valor gravado no pagamento é o efetivamente pago (Vlr. Cobrado, com juros); a diferença para a mensalidade fica no último mês da distribuição.
 
@@ -691,4 +691,5 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - **A conferir:** uma linha por boleto (sacado, sugestão, selo curto do motivo, valor), com **Confirmar** direto quando a sugestão fecha o valor pago e **Revisar** para abrir os detalhes. "Já conciliados" e "Limiares" recolhidos.
 - **Baixa manual:** "Últimos pagamentos manuais" recolhido.
 - **Desconto mudado recalcula** (pedido do dono, substitui em parte a regra da etapa 3 para descontos): ao salvar o desconto na ficha, as cobranças da atleta **em aberto e ainda não vencidas** passam a ter o valor novo (gatilho em `atleta_financeiro`); vencidas, pagas, isentas e canceladas não mudam. Valor zero vira isenta. Mudança de **preço** do núcleo continua não alterando cobranças já geradas.
+- **Sem o nome do banco na interface** (pedido do dono): as telas dizem "relatório do banco" / "internet banking". O nome só fica no código interno (`src/lib/sicoob.ts`) e neste documento. Relatórios fictícios renomeados para `testes/ficticios/relatorio-banco-ficticio*`.
 

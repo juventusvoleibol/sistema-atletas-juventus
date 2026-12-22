@@ -68,7 +68,7 @@ describe("relatório do Sicoob", () => {
     ]);
     expect(rel.problemas[0].motivo).toMatch(/vencimento/);
   });
-  it("lê o relatório fictício em planilha", async () => conferirFicticio(await abrir("sicoob-relatorio-ficticio.xlsx")));
-  it("lê o relatório fictício em CSV", async () => conferirFicticio(await abrir("sicoob-relatorio-ficticio.csv")));
-  it("lê o relatório fictício em PDF (layout do Sicoobnet, sacado em duas linhas)", async () => conferirFicticio(await abrir("sicoob-relatorio-ficticio.pdf")));
+  it("lê o relatório fictício em planilha", async () => conferirFicticio(await abrir("relatorio-banco-ficticio.xlsx")));
+  it("lê o relatório fictício em CSV", async () => conferirFicticio(await abrir("relatorio-banco-ficticio.csv")));
+  it("lê o relatório fictício em PDF (layout do Sicoobnet, sacado em duas linhas)", async () => conferirFicticio(await abrir("relatorio-banco-ficticio.pdf")));
 });

@@ -148,7 +148,7 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
         <div className="bloco gerar-mes">
           <div>
             <h2>As cobranças de {nomeCompetencia(competencia)} ainda não foram geradas</h2>
-            <p className="fraco" style={{ margin: 0 }}>Gere para acompanhar quem pagou. Ao importar um relatório do Sicoob, os meses pagos são gerados sozinhos.</p>
+            <p className="fraco" style={{ margin: 0 }}>Gere para acompanhar quem pagou. Ao importar um relatório do banco, os meses pagos são gerados sozinhos.</p>
           </div>
           <FormAcao acao={gerarCobrancas} rotulo={`Gerar cobranças de ${nomeCompetencia(competencia)}`} rotuloEnviando="Gerando…">
             <input type="hidden" name="competencia" value={competencia} />

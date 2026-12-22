@@ -59,7 +59,7 @@ export async function ConferirAntigo({ papel }: { papel: string | null }) {
           // a chave muda quando a sugestão muda (ex.: depois de "Conciliar de novo"), para a marcação acompanhar
           return <ConferirBoleto key={`${b.id}:${JSON.stringify(s.atletas?.map((a) => a.id))}:${marcadas.map((m) => m.cobranca_id).join()}`} boleto={boleto} atletas={atletas} marcadas={marcadas} />;
         }) : (
-          <p className="vazio" style={{ margin: 0 }}>Nada a conferir. <Link href="/mensalidades/importar" className="link">Importar relatório do Sicoob</Link></p>
+          <p className="vazio" style={{ margin: 0 }}>Nada a conferir. <Link href="/mensalidades/importar" className="link">Importar relatório do banco</Link></p>
         )}
       </div>
 
