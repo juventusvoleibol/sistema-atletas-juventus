@@ -345,3 +345,11 @@ export async function resumoAtleta(id: string): Promise<ResumoAtleta | null> {
     sacados: (vinc ?? []).map((v) => (v.vinculos_sacado as unknown as { sacado_normalizado: string } | null)?.sacado_normalizado).filter((s): s is string => !!s),
   };
 }
+
+/** Troca o visual das telas de Mensalidades (novo ou o anterior). Fica guardado neste navegador. */
+export async function trocarVisual(dados: FormData) {
+  const { cookies } = await import("next/headers");
+  const v = dados.get("visual") === "antigo" ? "antigo" : "novo";
+  (await cookies()).set("visual_mensalidades", v, { path: "/", maxAge: 60 * 60 * 24 * 365, sameSite: "lax", httpOnly: true });
+  revalidatePath("/mensalidades", "layout");
+}

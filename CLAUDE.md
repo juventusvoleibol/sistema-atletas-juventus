@@ -685,3 +685,9 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Cabeçalhos de segurança em todas as páginas (não abre dentro de outro site, `nosniff`, HSTS, sem indexação por buscadores, sem anunciar a tecnologia).
 - **Produção:** `node scripts/gerar-sql-producao.mjs` gera `producao-sql/1-estrutura.sql` (todas as migrações) e `2-dados-iniciais.sql` (núcleos, turmas, preços, temporada, categorias, campos e limiares, marcados em `seed.sql` entre `>>> INÍCIO` e `<<< FIM DOS DADOS DE PRODUÇÃO`; o script recusa se houver algo fictício). Passo a passo completo em `docs/checklist-producao.md`.
 
+### Visual novo de Mensalidades (pedido do dono), 22/12/2026
+- O dono achou as telas de Mensalidades confusas. Visual novo é o padrão; o **anterior continua disponível** pelo link "Voltar ao visual anterior" (abaixo das abas), guardado num cookie do navegador (`visual_mensalidades`). Código do anterior: `mensalidades/painel-antigo.tsx` e `mensalidades/conferir/antigo.tsx`. Se o dono aprovar o novo, os arquivos antigos podem ser apagados.
+- **Painel:** mês com setas; cartões clicáveis (pagas no mês, atletas com mensalidade em aberto, atletas em atraso, a conferir) que escolhem a lista; barra "recebido de esperado" do mês; uma linha por atleta com núcleo, responsável e telefone embaixo do nome; "gerar as que faltam" recolhido no fim.
+- **A conferir:** uma linha por boleto (sacado, sugestão, selo curto do motivo, valor), com **Confirmar** direto quando a sugestão fecha o valor pago e **Revisar** para abrir os detalhes. "Já conciliados" e "Limiares" recolhidos.
+- **Baixa manual:** "Últimos pagamentos manuais" recolhido.
+

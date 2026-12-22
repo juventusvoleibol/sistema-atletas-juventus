@@ -29,8 +29,10 @@ function lerCentavos(t: string): number | null {
  * Um boleto da fila "A conferir": a sugestão vem marcada; a pessoa confere, troca ou acrescenta
  * atletas (irmãos), escolhe os meses e, se precisar, divide o valor. Confirmar ensina o sacado.
  */
-export function ConferirBoleto({ boleto, atletas: iniciais, marcadas: marcadasIniciais }: {
+export function ConferirBoleto({ boleto, atletas: iniciais, marcadas: marcadasIniciais, compacto }: {
   boleto: BoletoFila; atletas: AtletaComAbertas[]; marcadas: { cobranca_id: string; valor: number }[];
+  /** visual novo: sem o cabeçalho e o motivo (já aparecem na linha da fila) */
+  compacto?: boolean;
 }) {
   const pago = centavos(boleto.valorPago);
   const [atletas, setAtletas] = useState(iniciais);
@@ -68,8 +70,8 @@ export function ConferirBoleto({ boleto, atletas: iniciais, marcadas: marcadasIn
   const confiancaTexto = boleto.confianca === null ? null : `${Math.round(boleto.confianca * 100)}%`;
 
   return (
-    <div className="boleto-fila">
-      <div className="boleto-topo">
+    <div className={compacto ? "boleto-detalhe" : "boleto-fila"}>
+      {!compacto && <div className="boleto-topo">
         <div>
           <div className="boleto-sacado">{boleto.sacado}</div>
           <div className="fraco" style={{ fontSize: 13 }}>
@@ -78,8 +80,8 @@ export function ConferirBoleto({ boleto, atletas: iniciais, marcadas: marcadasIn
           </div>
         </div>
         <div className="boleto-valor">{formatarReal(boleto.valorPago)}</div>
-      </div>
-      {boleto.motivo && (
+      </div>}
+      {!compacto && boleto.motivo && (
         <p className="boleto-motivo">
           <b>Por que está aqui:</b> {boleto.motivo}{confiancaTexto && <span className="fraco"> (confiança {confiancaTexto})</span>}
         </p>
