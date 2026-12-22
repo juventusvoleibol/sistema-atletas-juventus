@@ -7,7 +7,6 @@ export function Marca() {
       <img src="/escudo-juventus-128.png" alt="Escudo da Juventus" width={44} height={44} />
       <div>
         <strong>JUVENTUS</strong>
-        <span>Escolinha de vôlei</span>
       </div>
     </Link>
   );
