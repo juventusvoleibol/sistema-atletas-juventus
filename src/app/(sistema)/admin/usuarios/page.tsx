@@ -6,7 +6,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
 import { alterarUsuario, ativarOuDesativar, criarUsuario, novaSenhaProvisoria } from "./actions";
 
-type Perfil = { id: string; nome: string; papel: Papel; ativo: boolean; trocar_senha: boolean };
+type Perfil = { id: string; nome: string; usuario: string; papel: Papel; ativo: boolean; trocar_senha: boolean };
 
 const dataHora = (iso: string | null | undefined) =>
   iso ? new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)) : "nunca entrou";
@@ -19,7 +19,7 @@ export default async function Usuarios() {
 
   const supabase = await criarClienteServidor();
   const [{ data: perfis }, { data: lista }, { data: comissao }] = await Promise.all([
-    supabase.from("perfis").select("id, nome, papel, ativo, trocar_senha").order("ativo", { ascending: false }).order("nome"),
+    supabase.from("perfis").select("id, nome, usuario, papel, ativo, trocar_senha").order("ativo", { ascending: false }).order("nome"),
     admin.auth.admin.listUsers({ perPage: 1000 }),
     supabase.from("comissao_tecnica").select("id, nome").is("perfil_id", null).eq("ativo", true).order("nome"),
   ]);
@@ -37,8 +37,9 @@ export default async function Usuarios() {
           </p>
           <FormAcao acao={criarUsuario} rotulo="Criar usuário" limparAoSalvar>
             <div className="grade-3">
-              <label className="campo"><span>Nome</span><input name="nome" required /></label>
-              <label className="campo"><span>E-mail</span><input name="email" type="email" required /></label>
+              <label className="campo"><span>Nome completo</span><input name="nome" required /></label>
+              <label className="campo"><span>Usuário para entrar</span><input name="usuario" placeholder="em branco: nome.sobrenome automático" autoCapitalize="none" spellCheck={false} /></label>
+              <label className="campo"><span>E-mail (para recuperar a senha)</span><input name="email" type="email" required /></label>
               <label className="campo">
                 <span>Perfil</span>
                 <select name="papel" defaultValue="treinador">
@@ -70,7 +71,7 @@ export default async function Usuarios() {
                   <summary>
                     <div className="usu-quem">
                       <span className="usu-nome">{u.nome}{u.id === eu.id && <span className="fraco"> (você)</span>}</span>
-                      <span className="fraco">{conta?.email ?? "—"}</span>
+                      <span className="fraco"><b className="usu-login">{u.usuario}</b> · {conta?.email ?? "—"}</span>
                     </div>
                     <span className="selo neutro">{NOMES_PAPEIS[u.papel]}</span>
                     <span className="usu-selos">
@@ -84,6 +85,7 @@ export default async function Usuarios() {
                       <input type="hidden" name="id" value={u.id} />
                       <div className="grade-3">
                         <label className="campo"><span>Nome</span><input name="nome" defaultValue={u.nome} /></label>
+                        <label className="campo"><span>Usuário</span><input name="usuario" defaultValue={u.usuario} autoCapitalize="none" spellCheck={false} /></label>
                         <label className="campo">
                           <span>Perfil</span>
                           <select name="papel" defaultValue={u.papel}>

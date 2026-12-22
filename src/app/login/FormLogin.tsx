@@ -20,8 +20,9 @@ export function FormLogin() {
         <div className="aviso" role="status">Você saiu automaticamente depois de 8 horas sem usar o sistema. Entre de novo.</div>
       )}
       <div className="campo">
-        <label htmlFor="email">E-mail</label>
-        <input id="email" name="email" type="email" autoComplete="username" required autoFocus defaultValue={estado.email} />
+        <label htmlFor="login">Usuário</label>
+        <input id="login" name="login" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          required autoFocus placeholder="nome.sobrenome" defaultValue={estado.email} />
       </div>
       <div className="campo">
         <label htmlFor="senha">Senha</label>

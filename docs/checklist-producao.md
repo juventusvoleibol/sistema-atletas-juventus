@@ -64,11 +64,12 @@ continua existindo só para testes, com dados fictícios. Siga na ordem e marque
        Supabase → *Authentication* → *Users* → *Add user* → *Create new user*: e-mail, senha forte e
        **Auto Confirm User** marcado. Depois, no SQL Editor (troque o e-mail e o nome):
        ```sql
-       insert into public.perfis (id, nome, papel)
-       select id, 'Nome da pessoa', 'admin' from auth.users where email = 'pessoa@exemplo.com';
+       insert into public.perfis (id, nome, usuario, papel)
+       select id, 'Nome da pessoa', 'nome.sobrenome', 'admin' from auth.users where email = 'pessoa@exemplo.com';
        ```
-2. [ ] **Demais usuários:** pelo sistema, em **Administração → Usuários → Criar usuário**. O sistema
-       mostra uma **senha provisória**; passe para a pessoa (pessoalmente ou por mensagem). No primeiro
+2. [ ] **Demais usuários:** pelo sistema, em **Administração → Usuários → Criar usuário** (nome, usuário
+       `nome.sobrenome` — se ficar em branco, o sistema sugere — e e-mail). O sistema mostra o **usuário** e
+       uma **senha provisória**; passe para a pessoa (pessoalmente ou por mensagem). No primeiro
        acesso ela é obrigada a criar a própria senha.
 3. [ ] Treinadores: ao criar o usuário, ligue à pessoa da **Comissão técnica** (ou ligue depois, na comissão).
 4. [ ] Combinar com cada pessoa: não compartilhar a senha e sair do sistema em computadores de uso

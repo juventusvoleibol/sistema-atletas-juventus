@@ -460,3 +460,4 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 .usu-acoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; margin-top: 8px; }
 .usu-acoes form, .usu-acoes .acoes-form { margin: 0; }
 @media (max-width: 760px) { .lista-usuarios summary { grid-template-columns: 1fr auto; } .usu-acesso { grid-column: 1 / -1; } }
+.usu-login { color: var(--grafite); font-weight: 600; }

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { proximoPasso } from "@/lib/acesso";
+import { emailDoLogin } from "@/lib/login";
 import { clienteAdmin } from "@/lib/supabase/admin";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
@@ -13,10 +14,13 @@ const LIMITE_TENTATIVAS = 10; // decisão do dono (etapa 9)
 const MINUTOS_BLOQUEIO = 15;
 
 export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
-  const email = String(dados.get("email") ?? "").trim();
+  // "email" guarda o que a pessoa digitou (usuário ou e-mail), para voltar ao campo em caso de erro
+  const email = String(dados.get("login") ?? "").trim();
   const senha = String(dados.get("senha") ?? "");
-  if (!email || !senha) return { erro: "Preencha o e-mail e a senha.", email };
-  const chave = email.toLowerCase();
+  if (!email || !senha) return { erro: "Preencha o usuário e a senha.", email };
+  // usuário → e-mail guardado por trás; as tentativas contam pelo e-mail (ou pelo que foi digitado, se não existir)
+  const emailReal = await emailDoLogin(email);
+  const chave = emailReal ?? email.toLowerCase();
 
   // Bloqueio por tentativas (controlado no servidor, com a chave secreta)
   const admin = clienteAdmin();
@@ -24,12 +28,14 @@ export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm
     const { data: t } = await admin.from("tentativas_login").select("falhas, bloqueado_ate").eq("email", chave).maybeSingle();
     if (t?.bloqueado_ate && new Date(t.bloqueado_ate) > new Date()) {
       const min = Math.max(1, Math.ceil((new Date(t.bloqueado_ate).getTime() - Date.now()) / 60000));
-      return { erro: `Muitas tentativas com senha errada. Por segurança, este e-mail está bloqueado por mais ${min} ${min === 1 ? "minuto" : "minutos"}. Se esqueceu a senha, use “Esqueci minha senha”.`, email };
+      return { erro: `Muitas tentativas com senha errada. Por segurança, este acesso está bloqueado por mais ${min} ${min === 1 ? "minuto" : "minutos"}. Se esqueceu a senha, use “Esqueci minha senha”.`, email };
     }
   }
 
   const supabase = await criarClienteServidor();
-  const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
+  const { error } = emailReal
+    ? await supabase.auth.signInWithPassword({ email: emailReal, password: senha })
+    : { error: new Error("usuário não encontrado") };
   if (error) {
     if (admin) {
       const { data: t } = await admin.from("tentativas_login").select("falhas").eq("email", chave).maybeSingle();
@@ -39,11 +45,11 @@ export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm
         email: chave, falhas: bloquear ? 0 : falhas, atualizado_em: new Date().toISOString(),
         bloqueado_ate: bloquear ? new Date(Date.now() + MINUTOS_BLOQUEIO * 60000).toISOString() : null,
       });
-      if (bloquear) return { erro: `Senha errada ${LIMITE_TENTATIVAS} vezes. Por segurança, este e-mail ficou bloqueado por ${MINUTOS_BLOQUEIO} minutos.`, email };
+      if (bloquear) return { erro: `Senha errada ${LIMITE_TENTATIVAS} vezes. Por segurança, este acesso ficou bloqueado por ${MINUTOS_BLOQUEIO} minutos.`, email };
       const restam = LIMITE_TENTATIVAS - falhas;
-      if (restam <= 3) return { erro: `E-mail ou senha incorretos. Mais ${restam} ${restam === 1 ? "tentativa" : "tentativas"} e o acesso fica bloqueado por ${MINUTOS_BLOQUEIO} minutos.`, email };
+      if (restam <= 3) return { erro: `Usuário ou senha incorretos. Mais ${restam} ${restam === 1 ? "tentativa" : "tentativas"} e o acesso fica bloqueado por ${MINUTOS_BLOQUEIO} minutos.`, email };
     }
-    return { erro: "E-mail ou senha incorretos. Confira e tente de novo, ou use “Esqueci minha senha”.", email };
+    return { erro: "Usuário ou senha incorretos. Confira e tente de novo, ou use “Esqueci minha senha”.", email };
   }
   if (admin) await admin.from("tentativas_login").delete().eq("email", chave);
 
@@ -68,17 +74,20 @@ export async function sairPorInatividade() {
 }
 
 export async function pedirNovaSenha(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
-  const email = String(dados.get("email") ?? "").trim();
-  if (!email) return { erro: "Informe o e-mail cadastrado." };
+  const digitado = String(dados.get("email") ?? "").trim();
+  if (!digitado) return { erro: "Informe o seu usuário ou o e-mail cadastrado." };
+  const email = await emailDoLogin(digitado);
 
   const h = await headers();
   const origem = h.get("origin") ?? `http://${h.get("host")}`;
   const supabase = await criarClienteServidor();
-  await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${origem}/auth/callback?proximo=/redefinir-senha`,
-  });
-  // Mesma resposta exista ou não o e-mail, para não revelar quem tem cadastro.
-  return { email, ok: "Se este e-mail tiver cadastro, enviamos um link para criar uma nova senha. Confira a caixa de entrada." };
+  if (email) {
+    await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${origem}/auth/callback?proximo=/redefinir-senha`,
+    });
+  }
+  // Mesma resposta exista ou não o cadastro, para não revelar quem tem acesso.
+  return { email: digitado, ok: "Se houver cadastro, enviamos um link para criar uma nova senha ao e-mail da pessoa. Confira a caixa de entrada." };
 }
 
 export async function redefinirSenha(_: EstadoForm, dados: FormData): Promise<EstadoForm> {
