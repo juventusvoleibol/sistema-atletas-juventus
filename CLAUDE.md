@@ -667,5 +667,6 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - **Desfazer** (lista "Conciliados recentemente"): o pagamento fica guardado como desfeito, as mensalidades voltam a ficar em aberto e o boleto volta para a fila sem dar baixa sozinho de novo. Um boleto pode ter um pagamento desfeito e outro ativo.
 - Mensagens da fila dizem quem está sem cobrança e por quê (matrícula afastada, sem matrícula, mês não gerado) e, quando o mesmo sacado já pagou o mesmo valor diferente antes, sugerem registrar o desconto na ficha.
 - Segundo relatório fictício (`sicoob-relatorio-ficticio-2.*`, período seguinte, vencimentos de março) para testar o aprendizado e casos de fila.
+- **Meses gerados automaticamente** (pedido do dono): ao importar e ao "Conciliar de novo", o sistema gera antes as cobranças dos meses pagos pelos boletos (pelo vencimento) que ainda não têm nenhuma cobrança (`gerar_meses_dos_boletos`). A prévia avisa quais meses serão gerados e quais estão fora da temporada (esses boletos ficam na fila).
 - O valor gravado no pagamento é o efetivamente pago (Vlr. Cobrado, com juros); a diferença para a mensalidade fica no último mês da distribuição.
 

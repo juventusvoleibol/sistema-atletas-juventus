@@ -131,9 +131,11 @@ export type BoletoEnviado = {
 };
 
 /** Antes de gravar: este arquivo já foi importado? Quais boletos já estão no sistema? */
-export async function verificarRelatorio(hash: string, chaves: string[]): Promise<{ erro?: string; jaImportado?: { em: string; por: string | null }; existentes: string[] }> {
+export type SituacaoMes = { competencia: string; situacao: "gerado" | "sera_gerado" | "fora" };
+
+export async function verificarRelatorio(hash: string, chaves: string[], mesesPagos: string[] = []): Promise<{ erro?: string; jaImportado?: { em: string; por: string | null }; existentes: string[]; meses: SituacaoMes[] }> {
   const supabase = await clienteFinanceiro();
-  if (!supabase) return { erro: "Só a administração e o financeiro podem importar o relatório do banco.", existentes: [] };
+  if (!supabase) return { erro: "Só a administração e o financeiro podem importar o relatório do banco.", existentes: [], meses: [] };
   const { data: anterior } = await supabase.from("relatorios_banco").select("criado_em, perfis(nome)").eq("arquivo_hash", hash).order("criado_em").limit(1).maybeSingle();
   const numeros = [...new Set(chaves.map((c) => c.split("|")[0]))].slice(0, 5000);
   const existentes = new Set<string>();
@@ -141,7 +143,17 @@ export async function verificarRelatorio(hash: string, chaves: string[]): Promis
     const { data } = await supabase.from("boletos").select("nosso_numero, data_liquidacao").in("nosso_numero", numeros.slice(i, i + 300));
     (data ?? []).forEach((b) => existentes.add(`${b.nosso_numero}|${b.data_liquidacao}`));
   }
+  // meses pagos pelos boletos (pelo vencimento): já gerados, serão gerados ao importar, ou fora da temporada
+  const meses: SituacaoMes[] = [];
+  const { data: temps } = await supabase.from("temporadas").select("ano, meses_cobrados");
+  for (const m of [...new Set(mesesPagos.map((x) => lerCompetencia(x)).filter((x): x is string => !!x))].sort().slice(0, 24)) {
+    const { count } = await supabase.from("cobrancas").select("id", { count: "exact", head: true }).eq("competencia", m);
+    const t = (temps ?? []).find((x) => x.ano === Number(m.slice(0, 4)));
+    const cobrado = !!t && (t.meses_cobrados as number[]).includes(Number(m.slice(5, 7)));
+    meses.push({ competencia: m, situacao: count ? "gerado" : cobrado ? "sera_gerado" : "fora" });
+  }
   return {
+    meses,
     jaImportado: anterior ? { em: anterior.criado_em as string, por: (anterior.perfis as unknown as { nome: string } | null)?.nome ?? null } : undefined,
     existentes: chaves.filter((c) => existentes.has(c)),
   };
@@ -192,9 +204,10 @@ export async function importarRelatorio(dados: {
   const pagos = r.por_classificacao.pago?.quantidade ?? 0;
   const base = `Relatório importado: ${r.novos} ${r.novos === 1 ? "boleto novo" : "boletos novos"}${r.repetidos ? ` (${r.repetidos} já estavam no sistema e foram ignorados)` : ""}.`;
   if (!pagos) voltarCom("/mensalidades/importar", `${base} Nenhum boleto pago para conciliar.`);
+  const meses = await gerarMesesDosBoletos(supabase);
   const { data: c, error: erroConc } = await supabase.rpc("conciliar_boletos");
-  if (erroConc) voltarCom("/mensalidades/conferir", `${base} A conciliação não rodou; use “Conciliar de novo” na aba A conferir.`);
-  voltarCom("/mensalidades/conferir", `${base} ${textoConciliacao(c as ResultadoConciliacao)}`);
+  if (erroConc) voltarCom("/mensalidades/conferir", `${base}${meses} A conciliação não rodou; use “Conciliar de novo” na aba A conferir.`);
+  voltarCom("/mensalidades/conferir", `${base}${meses} ${textoConciliacao(c as ResultadoConciliacao)}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -206,12 +219,24 @@ const textoConciliacao = (r: ResultadoConciliacao) =>
   `${r.automaticos} ${r.automaticos === 1 ? "boleto deu baixa sozinho" : "boletos deram baixa sozinhos"}; ` +
   `${r.a_conferir + r.sem_sugestao} ${r.a_conferir + r.sem_sugestao === 1 ? "ficou" : "ficaram"} para conferir.`;
 
+/** Gera as cobranças dos meses que os boletos pagos estão pagando e ainda não existem; devolve o texto do que fez. */
+async function gerarMesesDosBoletos(supabase: Awaited<ReturnType<typeof criarClienteServidor>>): Promise<string> {
+  const { data } = await supabase.rpc("gerar_meses_dos_boletos");
+  const r = data as { gerados: { competencia: string; criadas: number }[]; fora_da_temporada: string[] } | null;
+  if (!r) return "";
+  const partes: string[] = [];
+  if (r.gerados.length) partes.push(`Cobranças geradas automaticamente: ${r.gerados.map((g) => nomeCompetencia(g.competencia)).join(", ")}.`);
+  if (r.fora_da_temporada.length) partes.push(`Boletos de ${r.fora_da_temporada.map(nomeCompetencia).join(", ")} ficaram para conferir: o mês não é cobrado ou a temporada não está cadastrada.`);
+  return partes.length ? ` ${partes.join(" ")}` : "";
+}
+
 export async function conciliarAgora(): Promise<EstadoAcao> {
   const supabase = await clienteFinanceiro();
   if (!supabase) return erro("Só a administração e o financeiro podem conciliar boletos.");
+  const meses = await gerarMesesDosBoletos(supabase);
   const { data, error } = await supabase.rpc("conciliar_boletos");
   if (error) return mensagemDoBanco(error);
-  voltarCom("/mensalidades/conferir", `Conciliação feita: ${textoConciliacao(data as ResultadoConciliacao)}`);
+  voltarCom("/mensalidades/conferir", `Conciliação feita: ${textoConciliacao(data as ResultadoConciliacao)}${meses}`);
 }
 
 export async function confirmarBoleto(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { importarRelatorio, verificarRelatorio, type BoletoEnviado } from "@/app/(sistema)/mensalidades/actions";
-import { competenciaCurta } from "@/lib/competencia";
+import { importarRelatorio, verificarRelatorio, type BoletoEnviado, type SituacaoMes } from "@/app/(sistema)/mensalidades/actions";
+import { competenciaCurta, nomeCompetencia } from "@/lib/competencia";
 import { formatarReal } from "@/lib/formato";
 import { formatarData } from "@/lib/normalizacao";
 import {
@@ -13,7 +13,7 @@ import { useConfirmacao } from "./Confirmacao";
 
 type Lido = {
   nome: string; hash: string; rel: RelatorioLido; boletos: BoletoLido[];
-  existentes: Set<string>; jaImportado?: { em: string; por: string | null };
+  existentes: Set<string>; jaImportado?: { em: string; por: string | null }; meses: SituacaoMes[];
 };
 
 const ORDEM: Classificacao[] = ["pago", "baixa_prazo", "cancelado", "nao_classificado"];
@@ -46,9 +46,10 @@ export function ImportarRelatorio() {
       const bytes = await arquivo.arrayBuffer();
       const [hash, rel] = await Promise.all([sha256(bytes), import("@/lib/sicoob-arquivo").then((m) => m.lerArquivoSicoob(arquivo.name, bytes))]);
       const boletos = boletosDoRelatorio(rel);
-      const v = boletos.length ? await verificarRelatorio(hash, boletos.map(chaveBoleto)) : { existentes: [] as string[] };
+      const mesesPagos = boletos.filter((b) => b.classificacao === "pago" && b.vencimento).map((b) => b.vencimento!);
+      const v = boletos.length ? await verificarRelatorio(hash, boletos.map(chaveBoleto), mesesPagos) : { existentes: [] as string[], meses: [] as SituacaoMes[] };
       if (v.erro) { setErro(v.erro); return; }
-      setLido({ nome: arquivo.name, hash, rel, boletos, existentes: new Set(v.existentes), jaImportado: v.jaImportado });
+      setLido({ nome: arquivo.name, hash, rel, boletos, existentes: new Set(v.existentes), jaImportado: v.jaImportado, meses: v.meses ?? [] });
     } catch (e) {
       setErro(e instanceof Error && /Formato/.test(e.message) ? e.message : "Não consegui ler este arquivo. Confira se é o relatório “Títulos por Período – Liquidação e baixa” exportado do Sicoobnet.");
     } finally {
@@ -128,6 +129,24 @@ export function ImportarRelatorio() {
             {lido.existentes.size > 0 && <>, {lido.existentes.size} já estavam no sistema (serão ignorados)</>}.
             Nenhuma mensalidade muda agora: os pagos ficam na aba <b>A conferir</b> até a conciliação.
           </p>
+
+          {lido.meses.some((m) => m.situacao !== "gerado") && (
+            <div className="aviso" role="status">
+              {lido.meses.filter((m) => m.situacao === "sera_gerado").length > 0 && (
+                <p style={{ margin: 0 }}>
+                  Os boletos pagos incluem meses cujas cobranças ainda não foram geradas:{" "}
+                  <b>{lido.meses.filter((m) => m.situacao === "sera_gerado").map((m) => nomeCompetencia(m.competencia)).join(", ")}</b>.
+                  Ao importar, essas cobranças são <b>geradas automaticamente</b>, para cada boleto dar baixa no mês certo.
+                </p>
+              )}
+              {lido.meses.filter((m) => m.situacao === "fora").length > 0 && (
+                <p style={{ margin: "6px 0 0" }} className="erro-texto">
+                  Há boletos de <b>{lido.meses.filter((m) => m.situacao === "fora").map((m) => nomeCompetencia(m.competencia)).join(", ")}</b>,
+                  mês que não é cobrado ou de temporada não cadastrada: eles ficarão na aba A conferir.
+                </p>
+              )}
+            </div>
+          )}
 
           <h3 className="subtitulo">Conferência com os totais do relatório</h3>
           <table>

@@ -351,3 +351,4 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 .resumo-lista { list-style: none; padding: 0; margin: 0; }
 .resumo-lista li { padding: 6px 0; border-bottom: 1px solid var(--linha); }
 .resumo-tabela td { padding: 6px 10px 6px 0; font-size: 14px; }
+.erro-texto { color: var(--bordo); }
