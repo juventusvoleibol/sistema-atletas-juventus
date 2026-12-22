@@ -54,9 +54,11 @@ export type DadosPdf = {
   grupos?: string[];
   geradoPor: string;
   geradoEm: Date;
+  /** Bloco separado no fim: comissão técnica (nome sempre, mais os campos escolhidos) */
+  comissao?: { colunas: { chave: string; rotulo: string }[]; linhas: string[][] };
 };
 
-function Listagem({ titulo, descricaoFiltros, colunas, linhas, paisagem, grupos, geradoPor, geradoEm }: DadosPdf) {
+function Listagem({ titulo, descricaoFiltros, colunas, linhas, paisagem, grupos, geradoPor, geradoEm, comissao }: DadosPdf) {
   const pesos = colunas.map((c) => peso(c.chave));
   const total = pesos.reduce((a, b) => a + b, 0) + 0.6;
   const largura = (p: number) => `${(p / total) * 100}%`;
@@ -95,6 +97,27 @@ function Listagem({ titulo, descricaoFiltros, colunas, linhas, paisagem, grupos,
             </View>
           </View>
         ))}
+
+        {comissao && comissao.linhas.length > 0 && (() => {
+          const pc = comissao.colunas.map((c) => peso(c.chave === "nome" ? "nome" : c.chave));
+          const tc = pc.reduce((a, b) => a + b, 0) + 0.6;
+          const lc = (p: number) => `${(p / tc) * 100}%`;
+          return (
+            <View wrap={false} style={{ marginTop: 16 }}>
+              <Text style={[estilos.grupo, { fontSize: 13, paddingBottom: 4 }]}>Comissão técnica ({comissao.linhas.length})</Text>
+              <View style={estilos.linhaTabela}>
+                <Text style={[estilos.celulaCabecalho, { width: lc(0.6) }]}>#</Text>
+                {comissao.colunas.map((c, i) => <Text key={c.chave} style={[estilos.celulaCabecalho, { width: lc(pc[i]) }]}>{c.rotulo}</Text>)}
+              </View>
+              {comissao.linhas.map((l, n) => (
+                <View key={n} style={[estilos.linhaTabela, n % 2 ? { backgroundColor: COR.zebra } : {}]}>
+                  <Text style={[estilos.celula, { width: lc(0.6), color: COR.suave }]}>{n + 1}</Text>
+                  {l.map((v, i) => <Text key={i} style={[estilos.celula, { width: lc(pc[i]) }]}>{v}</Text>)}
+                </View>
+              ))}
+            </View>
+          );
+        })()}
 
         <View style={estilos.rodape} fixed>
           <Text>Gerado em {quando} por {geradoPor}. Documento com dados pessoais. Não compartilhe fora do clube.</Text>

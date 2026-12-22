@@ -28,8 +28,8 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
       supabase.from("turmas").select("id, nome, naipe, ativo").eq("nucleo_id", id),
       supabase.from("precos").select("turma_id, temporada, valor").eq("nucleo_id", id),
       supabase.from("temporadas").select("ano").gte("ano", anoAtual()).order("ano"),
-      supabase.from("perfis").select("id, nome").eq("papel", "treinador").eq("ativo", true).order("nome"),
-      supabase.from("turma_treinadores").select("turma_id, perfil_id"),
+      supabase.from("comissao_tecnica").select("id, nome").eq("ativo", true).order("nome"),
+      supabase.from("turma_comissao").select("turma_id, membro_id"),
     ]);
   if (!nucleo) notFound();
 
@@ -89,7 +89,7 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
         <h2>Turmas</h2>
         {(turmas ?? []).length === 0 && <p className="fraco">Nenhuma turma ainda. Crie a primeira abaixo.</p>}
         {ordenarTurmas(turmas ?? []).map((t) => {
-          const daTurma = (ligacoes ?? []).filter((l) => l.turma_id === t.id).map((l) => l.perfil_id as string);
+          const daTurma = (ligacoes ?? []).filter((l) => l.turma_id === t.id).map((l) => l.membro_id as string);
           return (
             <div key={t.id} className={`cartao-turma ${t.ativo ? "" : "arquivado"}`}>
               <h3>
@@ -118,7 +118,7 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
                     </select>
                   </div>
                 </div>
-                <p className="legenda-campos">Treinadores</p>
+                <p className="legenda-campos">Comissão técnica</p>
                 {(treinadores ?? []).length ? (
                   <div className="checks">
                     {(treinadores ?? []).map((p) => (
@@ -128,7 +128,7 @@ export default async function EditarNucleo(props: PageProps<"/admin/nucleos/[id]
                     ))}
                   </div>
                 ) : (
-                  <p className="fraco">Nenhum usuário com perfil de treinador cadastrado ainda.</p>
+                  <p className="fraco">Ninguém cadastrado ainda. Cadastre em Administração → Comissão técnica.</p>
                 )}
               </FormAcao>
             </div>

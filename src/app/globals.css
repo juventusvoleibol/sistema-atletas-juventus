@@ -352,3 +352,17 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 .resumo-lista li { padding: 6px 0; border-bottom: 1px solid var(--linha); }
 .resumo-tabela td { padding: 6px 10px 6px 0; font-size: 14px; }
 .erro-texto { color: var(--bordo); }
+
+/* Comissão técnica */
+.grade-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 16px; }
+@media (max-width: 900px) { .grade-3 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .grade-3 { grid-template-columns: 1fr; } }
+.turmas-nucleo { margin-bottom: 4px; }
+.turmas-nucleo > .fraco { font-size: 13px; }
+.membro { border-bottom: 1px solid var(--linha); padding: 10px 0; }
+.membro summary { cursor: pointer; }
+.membro-nome { font-weight: 600; }
+.membro-turmas { font-size: 13px; margin: 2px 0 0 18px; }
+.membro.arquivado .membro-nome { color: var(--suave); }
+.lista-comissao { max-height: 170px; }
+.folha-comissao { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 17px; color: var(--bordo); margin: 18px 0 6px; }

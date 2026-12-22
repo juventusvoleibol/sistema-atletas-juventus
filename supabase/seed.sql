@@ -131,10 +131,15 @@ insert into public.configuracoes (chave, valor, descricao) values
   ('conciliacao_limiar_medio', '0.60', 'A partir desta confiança, vai para a fila com sugestão')
 on conflict (chave) do nothing;
 
--- Treinador de teste ligado a duas turmas do Competitivo feminino
-insert into public.turma_treinadores (turma_id, perfil_id)
-select t.id, '00000000-0000-4000-a000-000000000003'
+-- Comissão técnica FICTÍCIA. A pessoa treinadora de teste tem login e está ligada a duas turmas do Competitivo feminino.
+insert into public.comissao_tecnica (id, nome, funcao, celular, cpf, data_nascimento, email, perfil_id) values
+  ('00000000-0000-4000-c000-000000000001', 'Pessoa treinadora', 'treinador', '(51) 99800-1001', '52998224725', '1990-05-12', 'treinador@exemplo.com', '00000000-0000-4000-a000-000000000003'),
+  ('00000000-0000-4000-c000-000000000002', 'Aline Auxiliar Fictícia', 'auxiliar', '(51) 99800-1002', '11144477735', '1998-09-03', 'aline.auxiliar@exemplo.com', null),
+  ('00000000-0000-4000-c000-000000000003', 'Bruno Preparador Fictício', 'preparador_fisico', '(51) 99800-1003', null, '1985-01-20', null, null);
+insert into public.turma_comissao (turma_id, membro_id)
+select t.id, m.id
 from public.turmas t join public.nucleos n on n.id = t.nucleo_id
+cross join (values ('00000000-0000-4000-c000-000000000001'::uuid), ('00000000-0000-4000-c000-000000000002'::uuid)) as m(id)
 where n.sigla = 'CF' and t.nome in ('Mirim A', 'Mirim B');
 
 -- ---------------------------------------------------------------------

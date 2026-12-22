@@ -5,6 +5,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/usuario";
 import { erro, ok, type EstadoAcao } from "@/lib/estado-acao";
 import { lerValor } from "@/lib/formato";
+import { lerCpf, lerData, normalizarCelular } from "@/lib/normalizacao";
 
 // Toda ação confere de novo se quem chama é admin (o banco também confere, pelo RLS).
 async function clienteAdmin() {
@@ -135,18 +136,18 @@ export async function salvarTurma(_: EstadoAcao, dados: FormData): Promise<Estad
   const { error } = await supabase.from("turmas").update({ nome, naipe, ativo }).eq("id", id);
   if (error) return mensagemBanco(error, `Já existe outra turma "${nome}" neste núcleo.`);
 
-  // Treinadores da turma: substitui a lista pela que foi marcada
+  // Comissão técnica da turma: substitui a lista pela que foi marcada
   const treinadores = dados.getAll("treinadores").map(String);
-  const { data: atuais } = await supabase.from("turma_treinadores").select("perfil_id").eq("turma_id", id);
-  const atuaisIds = (atuais ?? []).map((t) => t.perfil_id as string);
+  const { data: atuais } = await supabase.from("turma_comissao").select("membro_id").eq("turma_id", id);
+  const atuaisIds = (atuais ?? []).map((t) => t.membro_id as string);
   const remover = atuaisIds.filter((p) => !treinadores.includes(p));
   const incluir = treinadores.filter((p) => !atuaisIds.includes(p));
   if (remover.length) {
-    const r = await supabase.from("turma_treinadores").delete().eq("turma_id", id).in("perfil_id", remover);
+    const r = await supabase.from("turma_comissao").delete().eq("turma_id", id).in("membro_id", remover);
     if (r.error) return mensagemBanco(r.error, "");
   }
   if (incluir.length) {
-    const r = await supabase.from("turma_treinadores").insert(incluir.map((perfil_id) => ({ turma_id: id, perfil_id })));
+    const r = await supabase.from("turma_comissao").insert(incluir.map((membro_id) => ({ turma_id: id, membro_id })));
     if (r.error) return mensagemBanco(r.error, "");
   }
 
@@ -340,4 +341,62 @@ export async function criarCampo(_: EstadoAcao, dados: FormData): Promise<Estado
   if (error) return mensagemBanco(error, "Já existe um campo com esse nome.");
   revalidarAdmin();
   return ok(`Campo "${rotulo}" criado. Ele já aparece no cadastro das atletas, na importação e nas listas.`);
+}
+
+// ---------------------------------------------------------------------------
+// Comissão técnica (treinadores, auxiliares, preparador físico)
+// ---------------------------------------------------------------------------
+
+const FUNCOES = ["treinador", "auxiliar", "preparador_fisico", "outro"];
+
+/** Cria ou altera uma pessoa da comissão técnica e as turmas dela. */
+export async function salvarMembroComissao(_: EstadoAcao, dados: FormData): Promise<EstadoAcao> {
+  const supabase = await clienteAdmin();
+  if (!supabase) return SEM_PERMISSAO;
+  const id = texto(dados, "id");
+  const nome = texto(dados, "nome");
+  const funcao = texto(dados, "funcao");
+  if (!nome) return { erro: "Informe o nome.", campos: ["nome"] };
+  if (!FUNCOES.includes(funcao)) return erro("Escolha a função.");
+  const cpf = lerCpf(texto(dados, "cpf"));
+  if (cpf.erro) return { erro: cpf.erro, campos: ["cpf"] };
+  const nasc = lerData(texto(dados, "data_nascimento"));
+  if (nasc.erro) return { erro: `Data de nascimento: ${nasc.erro}`, campos: ["data_nascimento"] };
+  const email = texto(dados, "email").toLowerCase();
+  if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { erro: "E-mail inválido. Confira o endereço.", campos: ["email"] };
+  const registro = {
+    nome, funcao,
+    celular: normalizarCelular(texto(dados, "celular")),
+    cpf: cpf.valor, data_nascimento: nasc.valor, email: email || null,
+    perfil_id: texto(dados, "perfil_id") || null,
+    ativo: dados.get("ativo") !== "nao",
+  };
+
+  let membroId = id;
+  if (id) {
+    const { error } = await supabase.from("comissao_tecnica").update(registro).eq("id", id);
+    if (error) return mensagemBanco(error, "Já existe outra pessoa com este CPF ou ligada a este login.");
+  } else {
+    const { data, error } = await supabase.from("comissao_tecnica").insert(registro).select("id").single();
+    if (error) return mensagemBanco(error, "Já existe uma pessoa com este CPF ou ligada a este login.");
+    membroId = data.id as string;
+  }
+
+  // turmas: substitui pelas marcadas
+  const turmas = dados.getAll("turmas").map(String);
+  const { data: atuais } = await supabase.from("turma_comissao").select("turma_id").eq("membro_id", membroId);
+  const atuaisIds = (atuais ?? []).map((t) => t.turma_id as string);
+  const remover = atuaisIds.filter((t) => !turmas.includes(t));
+  const incluir = turmas.filter((t) => !atuaisIds.includes(t));
+  if (remover.length) {
+    const r = await supabase.from("turma_comissao").delete().eq("membro_id", membroId).in("turma_id", remover);
+    if (r.error) return mensagemBanco(r.error, "");
+  }
+  if (incluir.length) {
+    const r = await supabase.from("turma_comissao").insert(incluir.map((turma_id) => ({ turma_id, membro_id: membroId })));
+    if (r.error) return mensagemBanco(r.error, "");
+  }
+  revalidarAdmin();
+  revalidatePath("/listas");
+  return ok(id ? "Cadastro atualizado." : `Cadastro de ${nome} criado na comissão técnica.`);
 }

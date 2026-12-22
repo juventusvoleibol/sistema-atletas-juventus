@@ -6,6 +6,7 @@ const ABAS = [
   { href: "/admin/temporadas", rotulo: "Temporadas" },
   { href: "/admin/categorias", rotulo: "Categorias" },
   { href: "/admin/campos", rotulo: "Campos do cadastro" },
+  { href: "/admin/comissao", rotulo: "Comissão técnica" },
   { href: "/admin/usuarios", rotulo: "Usuários" },
   { href: "/admin/listas", rotulo: "Listas geradas" },
 ];
@@ -17,7 +18,7 @@ export default async function LayoutAdmin({ children }: { children: React.ReactN
       <div className="topo">
         <div>
           <h1>Administração</h1>
-          <p className="sub">Núcleos, turmas e preços, temporadas, categorias, campos do cadastro, usuários e registro das listas geradas.</p>
+          <p className="sub">Núcleos, turmas e preços, temporadas, categorias, campos do cadastro, comissão técnica, usuários e registro das listas geradas.</p>
         </div>
       </div>
       <Abas abas={ABAS} />

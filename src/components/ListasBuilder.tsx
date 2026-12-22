@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { normalizar } from "@/lib/normalizacao";
+import { CAMPOS_COMISSAO, FUNCOES_COMISSAO, type MembroComissao } from "@/lib/comissao";
 import { ordenarLista, type AtletaLista, type Coluna } from "@/lib/listas";
+import { formatarCpf, formatarData } from "@/lib/normalizacao";
 
 type Props = {
   atletas: AtletaLista[];
@@ -12,6 +14,7 @@ type Props = {
   categorias: { id: string; nome: string }[];
   minhasTurmas: string[];
   nomeUsuario: string;
+  comissao: MembroComissao[];
 };
 
 const SITUACOES = [
@@ -25,7 +28,7 @@ const SITUACOES = [
 const PADRAO = ["nome", "cpf", "mae.nome", "mae.cpf", "pai.nome", "pai.cpf"];
 
 /** Montagem da lista: filtros, tirar ou incluir atletas, campos, título, prévia e PDF. */
-export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, minhasTurmas, nomeUsuario }: Props) {
+export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, minhasTurmas, nomeUsuario, comissao }: Props) {
   const [nucleo, setNucleo] = useState("");
   const [turma, setTurma] = useState("");
   const [categoria, setCategoria] = useState("");
@@ -41,6 +44,9 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
   const [ordem, setOrdem] = useState<"nome" | "turma">("nome");
   const [gerando, setGerando] = useState(false);
   const [mensagem, setMensagem] = useState<{ erro?: string; ok?: string }>({});
+  // comissão técnica: vem marcada quem é das turmas das atletas da lista; a pessoa pode tirar ou incluir
+  const [ajusteComissao, setAjusteComissao] = useState<Map<string, boolean>>(new Map());
+  const [camposComissao, setCamposComissao] = useState<string[]>(["funcao", "celular"]);
 
   const filtradas = useMemo(() => {
     const busca = normalizar(valorFiltro);
@@ -59,6 +65,15 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
 
   const incluidas = ordenarLista(filtradas.filter((a) => !fora.has(a.id)), ordem);
   const colunasEscolhidas = colunas.filter((c) => escolhidas.includes(c.chave));
+  const turmasDaLista = new Set(incluidas.map((a) => a.turmaId).filter(Boolean));
+  const comissaoAuto = (m: MembroComissao) => m.turmas.some((t) => turmasDaLista.has(t));
+  const comissaoMarcada = comissao.filter((m) => ajusteComissao.get(m.id) ?? comissaoAuto(m));
+  const camposComissaoEscolhidos = CAMPOS_COMISSAO.filter((c) => camposComissao.includes(c.chave));
+  const valorComissao = (m: MembroComissao, chave: string) => {
+    const v = m[chave as keyof MembroComissao] as string | null;
+    if (!v) return "";
+    return chave === "funcao" ? FUNCOES_COMISSAO[v] ?? v : chave === "cpf" ? formatarCpf(v) : chave === "data_nascimento" ? formatarData(v) : v;
+  };
   const valor = (a: AtletaLista, chave: string) => (chave === "nome" ? a.nome : a.valores[chave] ?? "");
 
   const descricaoFiltros = [
@@ -91,6 +106,8 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
           colunas: colunasEscolhidas.map((c) => c.chave),
           titulo, ordem, descricaoFiltros,
           filtros: { nucleo, turma, categoria, situacao, idadeDe, idadeAte, soMinhas, campoFiltro, valorFiltro, retiradas: fora.size },
+          comissao: comissaoMarcada.map((m) => m.id),
+          camposComissao,
         }),
       });
       if (!resposta.ok) {
@@ -184,7 +201,33 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
               </div>
             </div>
           ))}
-          <h2 style={{ marginTop: 18 }}>3. Título e ordem</h2>
+          <h2 style={{ marginTop: 18 }}>3. Comissão técnica</h2>
+          {comissao.length ? (
+            <>
+              <p className="fraco" style={{ margin: "-4px 0 8px", fontSize: 13 }}>Vêm marcados os das turmas das atletas da lista. Tire ou inclua quem precisar.</p>
+              <div className="lista-sel lista-comissao" role="group" aria-label="Comissão técnica da lista">
+                {comissao.map((m) => (
+                  <label key={m.id}>
+                    <input type="checkbox" checked={comissaoMarcada.some((x) => x.id === m.id)}
+                      onChange={(e) => setAjusteComissao((a) => new Map(a).set(m.id, e.target.checked))} />
+                    {m.nome}
+                    <span className="fraco">{FUNCOES_COMISSAO[m.funcao] ?? m.funcao}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="grupo-campos" style={{ marginTop: 8 }}>
+                <label><input type="checkbox" checked disabled /> Nome</label>
+                {CAMPOS_COMISSAO.map((c) => (
+                  <label key={c.chave}>
+                    <input type="checkbox" checked={camposComissao.includes(c.chave)}
+                      onChange={(e) => setCamposComissao(e.target.checked ? [...camposComissao, c.chave] : camposComissao.filter((x) => x !== c.chave))} />
+                    {c.rotulo}
+                  </label>
+                ))}
+              </div>
+            </>
+          ) : <p className="fraco">Ninguém cadastrado na comissão técnica (Administração → Comissão técnica).</p>}
+          <h2 style={{ marginTop: 18 }}>4. Título e ordem</h2>
           <div className="campo">
             <label htmlFor="lista_titulo">Título do PDF</label>
             <input id="lista_titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} />
@@ -229,6 +272,19 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
           </table>
         ) : <p className="vazio">Escolha os campos da lista.</p>}
         {incluidas.length > 100 && <p className="fraco">A prévia mostra as 100 primeiras; o PDF terá as {incluidas.length}.</p>}
+        {comissaoMarcada.length > 0 && (
+          <>
+            <h4 className="folha-comissao">Comissão técnica ({comissaoMarcada.length})</h4>
+            <table>
+              <thead><tr><th>#</th><th>Nome</th>{camposComissaoEscolhidos.map((c) => <th key={c.chave}>{c.rotulo}</th>)}</tr></thead>
+              <tbody>
+                {comissaoMarcada.map((m, i) => (
+                  <tr key={m.id}><td className="fraco">{i + 1}</td><td>{m.nome}</td>{camposComissaoEscolhidos.map((c) => <td key={c.chave}>{valorComissao(m, c.chave)}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
         <div className="folha-rodape">
           <span>Gerado em {hoje} por {nomeUsuario}</span>
           <span>Documento com dados pessoais. Não compartilhe fora do clube.</span>

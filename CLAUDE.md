@@ -670,3 +670,9 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - **Meses gerados automaticamente** (pedido do dono): ao importar e ao "Conciliar de novo", o sistema gera antes as cobranças dos meses pagos pelos boletos (pelo vencimento) que ainda não têm nenhuma cobrança (`gerar_meses_dos_boletos`). A prévia avisa quais meses serão gerados e quais estão fora da temporada (esses boletos ficam na fila).
 - O valor gravado no pagamento é o efetivamente pago (Vlr. Cobrado, com juros); a diferença para a mensalidade fica no último mês da distribuição.
 
+### Ajustes depois da etapa 7d, 22/12/2026
+- **Comissão técnica** (pedido do dono): tabela `comissao_tecnica` (nome, função: treinador, auxiliar, preparador físico ou outra; celular, CPF, data de nascimento, e-mail; login opcional por `perfil_id`; arquivar) e ligação `turma_comissao`, que **substitui `turma_treinadores`** (os treinadores já ligados foram levados na migração). Inclui quem não tem login. Admin cadastra em **Administração → Comissão técnica**; a edição da turma escolhe a comissão. Todos os usuários ativos veem; só o admin altera; com auditoria.
+- **Listas em PDF:** passo "Comissão técnica" com a pessoa escolhendo quem entra (vêm marcados os das turmas das atletas da lista) e os campos (nome sempre; função, celular, CPF, nascimento, e-mail). No PDF, **bloco separado no fim** ("Comissão técnica"). O registro da lista guarda os IDs e os campos da comissão.
+- Criação de login pelo admin (aba Usuários) fica para depois, por decisão do dono.
+- Campo de valor na fila A conferir aceita digitação livre e formata ao sair; janela "Ver cadastro" na fila.
+

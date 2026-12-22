@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { colunasDisponiveis, carregarAtletasLista, ordenarLista, usarPaisagem } from "@/lib/listas";
 import { gerarPdfListagem } from "@/lib/pdf/listagem";
+import { CAMPOS_COMISSAO, FUNCOES_COMISSAO } from "@/lib/comissao";
+import { formatarCpf, formatarData } from "@/lib/normalizacao";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
 type Pedido = {
@@ -10,6 +12,8 @@ type Pedido = {
   ordem: "nome" | "turma";
   descricaoFiltros: string;
   filtros: Record<string, unknown>;
+  comissao?: string[];
+  camposComissao?: string[];
 };
 
 const erro = (mensagem: string, status: number) => NextResponse.json({ erro: mensagem }, { status });
@@ -41,11 +45,29 @@ export async function POST(request: NextRequest) {
   const lista = ordenarLista(atletas, pedido.ordem === "turma" ? "turma" : "nome");
   if (!lista.length) return erro("Nenhuma das atletas escolhidas foi encontrada.", 400);
 
+  // Comissão técnica (bloco separado no fim do PDF)
+  const idsComissao = [...new Set((pedido.comissao ?? []).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))].slice(0, 100);
+  const camposComissao = CAMPOS_COMISSAO.filter((c) => (pedido.camposComissao ?? []).includes(c.chave));
+  const { data: membros } = idsComissao.length
+    ? await supabase.from("comissao_tecnica").select("id, nome, funcao, celular, cpf, data_nascimento, email").in("id", idsComissao).order("nome")
+    : { data: [] };
+  const comissao = (membros ?? []).length ? {
+    colunas: [{ chave: "nome", rotulo: "Nome" }, ...camposComissao.map((c) => ({ chave: c.chave, rotulo: c.rotulo }))],
+    linhas: (membros ?? []).map((m) => [m.nome as string, ...camposComissao.map((c) => {
+      const v = m[c.chave as keyof typeof m] as string | null;
+      if (!v) return "";
+      return c.chave === "funcao" ? FUNCOES_COMISSAO[v] ?? v : c.chave === "cpf" ? formatarCpf(v) : c.chave === "data_nascimento" ? formatarData(v) : v;
+    })]),
+  } : undefined;
+
   // Registro obrigatório: sem registro, não há PDF
   const { error } = await supabase.from("listas_geradas").insert({
     gerado_por: usuarioId,
     titulo,
-    filtros: { ...(pedido.filtros ?? {}), descricao: pedido.descricaoFiltros, ordem: pedido.ordem },
+    filtros: {
+      ...(pedido.filtros ?? {}), descricao: pedido.descricaoFiltros, ordem: pedido.ordem,
+      ...(comissao ? { comissao: { ids: (membros ?? []).map((m) => m.id), campos: comissao.colunas.map((c) => c.rotulo) } } : {}),
+    },
     campos: colunas.map((c) => c.rotulo),
     qtd_atletas: lista.length,
     atleta_ids: lista.map((a) => a.id),
@@ -61,6 +83,7 @@ export async function POST(request: NextRequest) {
     grupos: pedido.ordem === "turma" ? lista.map((a) => [a.valores.nucleo, a.valores.turma].filter(Boolean).join(" · ") || "Sem matrícula") : undefined,
     geradoPor: perfil.nome,
     geradoEm: new Date(),
+    comissao,
   });
 
   const arquivo = titulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "listagem";
