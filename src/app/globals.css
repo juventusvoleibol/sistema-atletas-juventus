@@ -443,3 +443,20 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 .mais-acoes summary { cursor: pointer; font-size: 14px; }
 .seletor-mes { font-family: var(--cond); font-weight: 600; font-size: 22px; border: 1px solid var(--linha); border-radius: 4px; padding: 4px 8px; background: #fff; color: var(--texto); min-width: 210px; cursor: pointer; }
 .mostrar-mais { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 14px 0 4px; }
+
+/* Etapa 9: troca da senha provisória */
+.acesso .bloco.seguranca { max-width: 460px; }
+.lista-usuarios { list-style: none; margin: 0; padding: 0; }
+.lista-usuarios > li { border-top: 1px solid var(--linha); }
+.lista-usuarios > li:first-child { border-top: 0; }
+.lista-usuarios summary { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 190px; gap: 12px; align-items: center; padding: 10px 0; cursor: pointer; list-style: none; }
+.lista-usuarios summary::-webkit-details-marker { display: none; }
+.lista-usuarios .inativo .usu-nome { color: var(--suave); }
+.usu-quem { display: flex; flex-direction: column; min-width: 0; }
+.usu-nome { font-weight: 600; }
+.usu-quem .fraco, .usu-acesso { font-size: 13px; }
+.usu-selos { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.usu-detalhe { padding: 4px 0 14px; }
+.usu-acoes { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; margin-top: 8px; }
+.usu-acoes form, .usu-acoes .acoes-form { margin: 0; }
+@media (max-width: 760px) { .lista-usuarios summary { grid-template-columns: 1fr auto; } .usu-acesso { grid-column: 1 / -1; } }

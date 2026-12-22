@@ -3,6 +3,8 @@ import { Marca } from "@/components/Marca";
 import { AvisoDaUrl } from "@/components/AvisoDaUrl";
 import { MenuLateral } from "@/components/MenuLateral";
 import { menuDoPapel, NOMES_PAPEIS } from "@/lib/perfis";
+import { redirect } from "next/navigation";
+import { SaidaInatividade } from "@/components/SaidaInatividade";
 import { usuarioAtual } from "@/lib/usuario";
 import { sair } from "../acesso-actions";
 
@@ -31,8 +33,12 @@ async function Moldura({ children }: { children: React.ReactNode }) {
     );
   }
 
+  // Recebeu senha provisória? Precisa criar a própria antes de usar o sistema.
+  if (usuario.trocarSenha) redirect("/seguranca/trocar-senha");
+
   return (
     <div className="app">
+      <SaidaInatividade />
       <aside className="lateral">
         <Marca />
         <MenuLateral itens={menuDoPapel(usuario.papel)} />

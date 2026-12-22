@@ -7,12 +7,17 @@ import { entrar, type EstadoForm } from "../acesso-actions";
 
 export function FormLogin() {
   const [estado, acao, enviando] = useActionState<EstadoForm, FormData>(entrar, {});
-  const linkInvalido = useSearchParams().get("erro") === "link";
+  const busca = useSearchParams();
+  const linkInvalido = busca.get("erro") === "link";
+  const inatividade = busca.get("motivo") === "inatividade";
   return (
     <form action={acao} noValidate>
       {estado.erro && <div className="aviso erro" role="alert">{estado.erro}</div>}
       {!estado.erro && linkInvalido && (
         <div className="aviso erro" role="alert">O link de recuperação expirou ou já foi usado. Peça um novo em “Esqueci minha senha”.</div>
+      )}
+      {!estado.erro && inatividade && (
+        <div className="aviso" role="status">Você saiu automaticamente depois de 8 horas sem usar o sistema. Entre de novo.</div>
       )}
       <div className="campo">
         <label htmlFor="email">E-mail</label>

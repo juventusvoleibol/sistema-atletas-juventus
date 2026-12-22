@@ -705,3 +705,11 @@ Medido com ~800 atletas fictícias e 3 meses de cobranças.
 - Escudo da tela em versão de 128 px (`public/escudo-juventus-128.png`, 6 KB).
 - Resultado: Atletas 0,8 s/1,2 MB → 0,2 s/0,17 MB; Painel 0,9 s/2,3 MB/33 mil elementos → 0,12 s/0,18 MB/menos de mil.
 
+### Etapa 9 (reforço do login), 22/12/2026
+- **Sem verificação em duas etapas** (decisão do dono: sistema interno). Chegou a ser construída e foi retirada.
+- **Bloqueio por tentativas:** 10 senhas erradas seguidas bloqueiam aquele e-mail por 15 minutos (aviso a partir da 8ª). Tabela `tentativas_login`, lida e gravada só pelo servidor com a chave secreta; o site não tem acesso.
+- **Saída por inatividade:** 8 horas sem usar (clique, tecla, rolagem) em qualquer aba → sai e mostra o aviso no login. Vale também se o navegador ficou fechado mais de 8 h.
+- **Senha provisória:** o admin cria o usuário em **Administração → Usuários**; o sistema gera uma senha provisória (10 caracteres, sem 0/O/1/l), mostrada uma vez. No primeiro acesso a pessoa é obrigada a criar a própria (`perfis.trocar_senha`, `/seguranca/trocar-senha`).
+- **Aba Usuários:** criar (nome, e-mail, perfil, ligar à comissão técnica), mudar nome e perfil, gerar nova senha provisória (também tira o bloqueio por tentativas), desativar (perfil inativo + login bloqueado; sessões abertas passam a ver "acesso desativado") e reativar. Ninguém desativa a si mesmo nem tira o próprio perfil de admin; sempre sobra um admin ativo.
+- **Chave secreta** (`SUPABASE_SECRET_KEY`, sem `NEXT_PUBLIC_`): só no servidor (`src/lib/supabase/admin.ts`, com `server-only`), usada apenas para logins e tentativas; toda ação confere antes que quem chama é admin. Precisa ser cadastrada na Vercel (Production e Preview) e no `.env.local`.
+

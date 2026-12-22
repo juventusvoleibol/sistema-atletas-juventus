@@ -8,6 +8,8 @@ export type Usuario = {
   email: string;
   nome: string;
   papel: Papel | null; // vazio = sem perfil ou desativado
+  /** recebeu senha provisória e ainda não trocou */
+  trocarSenha: boolean;
 };
 
 /**
@@ -22,7 +24,7 @@ export const usuarioAtual = cache(async (): Promise<Usuario> => {
 
   const { data: perfil } = await supabase
     .from("perfis")
-    .select("nome, papel, ativo")
+    .select("nome, papel, ativo, trocar_senha")
     .eq("id", claims.sub)
     .maybeSingle();
 
@@ -31,6 +33,7 @@ export const usuarioAtual = cache(async (): Promise<Usuario> => {
     email: (claims.email as string) ?? "",
     nome: perfil?.nome ?? (claims.email as string) ?? "",
     papel: perfil?.ativo ? (perfil.papel as Papel) : null,
+    trocarSenha: Boolean(perfil?.trocar_senha),
   };
 });
 

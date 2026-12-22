@@ -60,21 +60,20 @@ continua existindo só para testes, com dados fictícios. Siga na ordem e marque
 
 ## Parte D. Usuários reais
 
-Até a aba **Administração → Usuários** ficar pronta, cada usuário é criado assim:
-
-1. [ ] Supabase → *Authentication* → *Users* → *Add user* → *Create new user*: e-mail, senha
-       provisória forte e **Auto Confirm User** marcado.
-2. [ ] No SQL Editor, dar o perfil (troque o e-mail, o nome e o papel: `admin`, `financeiro` ou `treinador`):
+1. [ ] **Primeiro admin** (uma vez só, porque a aba Usuários precisa de alguém admin para abrir):
+       Supabase → *Authentication* → *Users* → *Add user* → *Create new user*: e-mail, senha forte e
+       **Auto Confirm User** marcado. Depois, no SQL Editor (troque o e-mail e o nome):
        ```sql
        insert into public.perfis (id, nome, papel)
        select id, 'Nome da pessoa', 'admin' from auth.users where email = 'pessoa@exemplo.com';
        ```
-3. [ ] Treinadores: depois de criar o login, em **Administração → Comissão técnica**, cadastrar a
-       pessoa, ligar às turmas e escolher o login dela em "Login no sistema".
-4. [ ] Combinar com cada pessoa: **trocar a senha provisória** no primeiro acesso ("Esqueci minha
-       senha"), não compartilhar a senha e sair do sistema em computadores de uso coletivo.
-5. [ ] Quando alguém sair do clube: desativar o perfil (`update public.perfis set ativo = false where ...`).
-       Usuário desativado não vê nada.
+2. [ ] **Demais usuários:** pelo sistema, em **Administração → Usuários → Criar usuário**. O sistema
+       mostra uma **senha provisória**; passe para a pessoa (pessoalmente ou por mensagem). No primeiro
+       acesso ela é obrigada a criar a própria senha.
+3. [ ] Treinadores: ao criar o usuário, ligue à pessoa da **Comissão técnica** (ou ligue depois, na comissão).
+4. [ ] Combinar com cada pessoa: não compartilhar a senha e sair do sistema em computadores de uso
+       coletivo (de todo modo, o sistema sai sozinho depois de 8 horas sem uso).
+5. [ ] Quando alguém sair do clube: **Administração → Usuários → Desativar acesso**. O histórico fica.
 
 ## Parte E. Vercel
 
@@ -83,7 +82,9 @@ Até a aba **Administração → Usuários** ficar pronta, cada usuário é cria
 - [ ] **Variáveis de ambiente** (*Settings* → *Environment Variables*):
       - **Production:** `NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` **do projeto de produção**;
       - **Preview:** os mesmos nomes com os valores do **juventus-dev** (para testes).
-      - Nunca cadastrar a chave secreta (*secret* / *service role*): o sistema não usa.
+      - **`SUPABASE_SECRET_KEY`** (chave secreta do projeto de produção em Production; a do juventus-dev em
+        Preview). O nome **não** pode começar com `NEXT_PUBLIC_`. Ela só é usada no servidor, para criar
+        e desativar logins e controlar as tentativas de senha.
 - [ ] **Publicar de novo** (*Deployments* → *Redeploy*) depois de mudar as variáveis.
 - [ ] (Opcional) **Domínio próprio** em *Settings* → *Domains* (ex.: `sistema.juventusvolei.com.br`).
       Se usar, atualizar a *Site URL* e as *Redirect URLs* da Parte C.
@@ -110,8 +111,7 @@ Até a aba **Administração → Usuários** ficar pronta, cada usuário é cria
       registrado quem, quando e o motivo).
 - [ ] Backups: o plano Pro faz backup diário automático. Conferir de vez em quando em *Database* → *Backups*.
 
-## Parte H. Fica para a etapa 9 (reforço do login)
+## Parte H. Login (etapa 9, já pronta)
 
-- Verificação em duas etapas (2FA) para admin e financeiro.
-- Bloqueio por tentativas de senha e expiração de sessão por inatividade.
-- Aba **Administração → Usuários** para criar e desativar logins sem usar o SQL.
+- Bloqueio de 15 minutos depois de 10 senhas erradas seguidas; saída automática depois de 8 horas sem uso.
+- Se alguém ficar bloqueado e precisar entrar antes: **Administração → Usuários → Gerar nova senha provisória** (também tira o bloqueio).
