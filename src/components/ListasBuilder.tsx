@@ -189,7 +189,13 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
           <h2>2. Campos</h2>
           {(["Atleta", "Responsáveis"] as const).map((g) => (
             <div key={g}>
-              <h3>{g}</h3>
+              <div className="titulo-grupo">
+                <h3>{g}</h3>
+                <MarcarTodos
+                  marcar={() => setEscolhidas([...new Set([...escolhidas, ...colunas.filter((c) => c.grupo === g).map((c) => c.chave)])])}
+                  desmarcar={() => setEscolhidas(escolhidas.filter((x) => colunas.find((c) => c.chave === x)?.grupo !== g))}
+                />
+              </div>
               <div className="grupo-campos">
                 {colunas.filter((c) => c.grupo === g).map((c) => (
                   <label key={c.chave}>
@@ -205,6 +211,13 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
           {comissao.length ? (
             <>
               <p className="fraco" style={{ margin: "-4px 0 8px", fontSize: 13 }}>Vêm marcados os das turmas das atletas da lista. Tire ou inclua quem precisar.</p>
+              <div className="titulo-grupo">
+                <h3>Pessoas</h3>
+                <MarcarTodos
+                  marcar={() => setAjusteComissao(new Map(comissao.map((m) => [m.id, true])))}
+                  desmarcar={() => setAjusteComissao(new Map(comissao.map((m) => [m.id, false])))}
+                />
+              </div>
               <div className="lista-sel lista-comissao" role="group" aria-label="Comissão técnica da lista">
                 {comissao.map((m) => (
                   <label key={m.id}>
@@ -215,7 +228,14 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
                   </label>
                 ))}
               </div>
-              <div className="grupo-campos" style={{ marginTop: 8 }}>
+              <div className="titulo-grupo" style={{ marginTop: 8 }}>
+                <h3>Campos da comissão</h3>
+                <MarcarTodos
+                  marcar={() => setCamposComissao(CAMPOS_COMISSAO.map((c) => c.chave))}
+                  desmarcar={() => setCamposComissao([])}
+                />
+              </div>
+              <div className="grupo-campos">
                 <label><input type="checkbox" checked disabled /> Nome</label>
                 {CAMPOS_COMISSAO.map((c) => (
                   <label key={c.chave}>
@@ -291,5 +311,16 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
         </div>
       </div>
     </>
+  );
+}
+
+/** Atalhos "Marcar todos · Desmarcar todos" de um grupo de caixas. */
+function MarcarTodos({ marcar, desmarcar }: { marcar: () => void; desmarcar: () => void }) {
+  return (
+    <span className="marcar-todos">
+      <button type="button" className="link" onClick={marcar}>Marcar todos</button>
+      <span className="fraco" aria-hidden="true">·</span>
+      <button type="button" className="link" onClick={desmarcar}>Desmarcar todos</button>
+    </span>
   );
 }

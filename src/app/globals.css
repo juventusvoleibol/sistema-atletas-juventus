@@ -366,3 +366,6 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 .membro.arquivado .membro-nome { color: var(--suave); }
 .lista-comissao { max-height: 170px; }
 .folha-comissao { font-family: "Barlow Condensed", sans-serif; font-weight: 600; font-size: 17px; color: var(--bordo); margin: 18px 0 6px; }
+.titulo-grupo { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.titulo-grupo h3 { margin-bottom: 6px; }
+.marcar-todos { display: inline-flex; gap: 6px; font-size: 13px; }
