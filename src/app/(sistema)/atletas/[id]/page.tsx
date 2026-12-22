@@ -6,7 +6,8 @@ import { rotuloParentesco, SITUACOES } from "@/lib/campos";
 import { carregarApoioFormulario, descreverHistorico, valorParaFormulario } from "@/lib/ficha";
 import { formatarReal, valorParaCampo } from "@/lib/formato";
 import { calcularMensalidade, descreverDesconto, type TipoDesconto } from "@/lib/mensalidade";
-import { formatarCpf } from "@/lib/normalizacao";
+import { formatarCpf, formatarData } from "@/lib/normalizacao";
+import { nomeCompetencia, SITUACOES_COBRANCA } from "@/lib/competencia";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { usuarioAtual } from "@/lib/usuario";
 import { excluirAtletaDefinitivo, salvarAtleta } from "../actions";
@@ -46,6 +47,11 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
     }
   }
   const mensalidade = calcularMensalidade(preco, financeiro?.desconto_tipo, financeiro?.desconto_valor);
+  type CobrancaFicha = { id: string; competencia: string; vencimento: string; valor_tabela: number; desconto: number; valor_esperado: number; situacao_atual: string };
+  const cobrancas: CobrancaFicha[] = verFinanceiro
+    ? (((await supabase.from("vw_cobrancas").select("id, competencia, vencimento, valor_tabela, desconto, valor_esperado, situacao_atual")
+        .eq("atleta_id", id).order("competencia", { ascending: false })).data ?? []) as CobrancaFicha[])
+    : [];
 
   type Resp = { id: string; nome: string; cpf: string | null; celular: string | null; email: string | null };
   const responsaveis = (ligacoes ?? [])
@@ -149,9 +155,29 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
       />
 
       {verFinanceiro && (
-        <div className="bloco">
+        <div className="bloco rolagem">
           <h2>Mensalidades</h2>
-          <p className="fraco" style={{ margin: 0 }}>O histórico de cobranças e pagamentos aparece aqui a partir da etapa de mensalidades.</p>
+          {cobrancas.length ? (
+            <table>
+              <thead><tr><th>Mês</th><th className="n">Valor</th><th>Situação</th><th className="ocultar-movel">Vencimento</th><th className="ocultar-movel">Forma</th></tr></thead>
+              <tbody>
+                {cobrancas.map((c) => {
+                  const s = SITUACOES_COBRANCA[c.situacao_atual] ?? { rotulo: c.situacao_atual, classe: "neutro" };
+                  return (
+                    <tr key={c.id}>
+                      <td>{nomeCompetencia(c.competencia)}</td>
+                      <td className="n">{formatarReal(c.valor_esperado)}{Number(c.desconto) > 0 && <div className="fraco" style={{ fontSize: 12 }}>tabela {formatarReal(c.valor_tabela)}</div>}</td>
+                      <td><span className={`selo ${s.classe}`}>{s.rotulo}</span></td>
+                      <td className="ocultar-movel fraco">{formatarData(c.vencimento)}</td>
+                      <td className="ocultar-movel fraco">—</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <p className="fraco" style={{ margin: 0 }}>Nenhuma cobrança gerada ainda para esta atleta.</p>
+          )}
         </div>
       )}
 

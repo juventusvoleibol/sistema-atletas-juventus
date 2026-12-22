@@ -632,3 +632,11 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Prévia na própria tela, igual ao PDF (até 100 linhas). Paisagem automática com mais de 5 colunas ou colunas largas. Ordem por turma mostra um título por turma.
 - Textos neutros: "matrícula ativa" em vez de "ativas".
 
+### Etapa 7a (cobranças esperadas e painel), 22/12/2026
+- Cobranças geradas **sob demanda** pelo financeiro ou admin ("Gerar cobranças de <mês>"), pela função `gerar_cobrancas`. Gerar de novo não duplica nem altera as existentes ("Gerar as que faltam" para matrículas novas).
+- Regras: só matrícula **ativa** da temporada do mês; só meses cobrados; vencimento no dia configurado; preço da turma (se houver exceção) ou do núcleo; desconto aplicado; núcleo "a definir" não gera (e é contado no aviso); **quem entrou depois do mês não paga aquele mês** (pela data de entrada da matrícula); mensalidade zero (bolsa integral) nasce **isenta**.
+- "Em atraso" não é gravado: é calculado (em aberto e vencida), na visão `vw_cobrancas`.
+- Painel abre no mês atual; se ainda não há temporada do ano, no primeiro mês da próxima (em dez/2026, janeiro de 2027). Números: pagas, em aberto (no prazo), em atraso, a conferir (a partir da etapa 7d). Lista de quem está em aberto: todos os meses em aberto até o mês escolhido, por atleta.
+- Lista de atletas mostra a mensalidade do mês para admin e financeiro; a ficha mostra o histórico de cobranças (treinador não vê nada disso).
+- Matrícula afastada ou desligada depois de gerada a cobrança: a cobrança continua; cancelar ou isentar fica na etapa 7b.
+

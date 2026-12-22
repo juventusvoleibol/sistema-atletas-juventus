@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { rotuloParentesco, SITUACOES } from "@/lib/campos";
+import { competenciaCurta, competenciaPadrao, SITUACOES_COBRANCA } from "@/lib/competencia";
 import { digitos, normalizar } from "@/lib/normalizacao";
 import { ordenarTurmas } from "@/lib/ordem";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -52,6 +53,17 @@ export default async function Atletas(props: PageProps<"/atletas">) {
     consulta = consulta.or(condicoes.join(","));
   }
   const { data: atletas, error } = await consulta;
+
+  // Situação da mensalidade do mês (só admin e financeiro; o banco também esconde do treinador)
+  const verMensalidade = usuario.papel === "admin" || usuario.papel === "financeiro";
+  const situacaoMes = new Map<string, string>();
+  let competenciaAtual = "";
+  if (verMensalidade) {
+    const { data: temps } = await supabase.from("temporadas").select("ano, meses_cobrados");
+    competenciaAtual = competenciaPadrao((temps ?? []) as { ano: number; meses_cobrados: number[] }[]);
+    const { data: cobs } = await supabase.from("vw_cobrancas").select("atleta_id, situacao_atual").eq("competencia", competenciaAtual).limit(5000);
+    (cobs ?? []).forEach((c) => c.atleta_id && situacaoMes.set(c.atleta_id as string, c.situacao_atual as string));
+  }
   const { count: total } = await supabase.from("atletas").select("id", { count: "exact", head: true });
   const filtrando = q || nucleo || turma || categoria || situacao;
 
@@ -106,6 +118,7 @@ export default async function Atletas(props: PageProps<"/atletas">) {
               <th className="ocultar-movel">Categoria</th>
               <th className="ocultar-movel">Responsável financeiro</th>
               <th className="ocultar-movel">Matrícula</th>
+              {verMensalidade && <th>Mensalidade {competenciaAtual ? competenciaCurta(competenciaAtual) : ""}</th>}
             </tr>
           </thead>
           <tbody>
@@ -127,10 +140,17 @@ export default async function Atletas(props: PageProps<"/atletas">) {
                       </span>
                     ) : <span className="selo neutro">sem matrícula</span>}
                   </td>
+                  {verMensalidade && (
+                    <td>
+                      {situacaoMes.has(a.id) ? (
+                        <span className={`selo ${SITUACOES_COBRANCA[situacaoMes.get(a.id)!]?.classe ?? "neutro"}`}>{SITUACOES_COBRANCA[situacaoMes.get(a.id)!]?.rotulo}</span>
+                      ) : <span className="fraco">—</span>}
+                    </td>
+                  )}
                 </tr>
               ))
             ) : (
-              <tr><td colSpan={6} className="vazio">{filtrando ? "Nenhum resultado. Confira a grafia ou limpe os filtros." : "Nenhuma atleta cadastrada ainda."}</td></tr>
+              <tr><td colSpan={verMensalidade ? 7 : 6} className="vazio">{filtrando ? "Nenhum resultado. Confira a grafia ou limpe os filtros." : "Nenhuma atleta cadastrada ainda."}</td></tr>
             )}
           </tbody>
         </table>

@@ -279,3 +279,19 @@ dialog.confirmacao.perigo { border-top-color: var(--bordo); }
 @media (max-width: 860px) { .duas-listas { grid-template-columns: 1fr; } .grupo-campos { columns: 1; } }
 .tabela-listas td { vertical-align: top; }
 .folha tr.grupo-previa td { background: #fff !important; color: var(--bordo); font-family: var(--cond); font-weight: 600; font-size: 15px; padding-top: 12px; }
+
+/* Painel de mensalidades */
+.situacao { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--linha); padding-bottom: 18px; margin-bottom: 16px; }
+.situacao > div { padding-right: 16px; }
+.situacao > div + div { padding-left: 20px; border-left: 1px solid var(--linha); }
+.num { font-family: var(--cond); font-weight: 600; font-size: 44px; line-height: 1; }
+.situacao .rotulo { color: var(--suave); font-size: 14px; margin-top: 4px; }
+.conferir { color: var(--grafite); }
+.barra { display: flex; height: 10px; border-radius: 2px; overflow: hidden; background: var(--linha); }
+.barra i { display: block; height: 100%; }
+.legenda { display: flex; gap: 20px; font-size: 13px; color: var(--suave); margin-top: 8px; flex-wrap: wrap; }
+.legenda span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+.legenda em { font-style: normal; margin-left: auto; }
+.selo.conferir { background: #edeeef; color: var(--grafite); }
+.gerar-de-novo { margin-top: 14px; }
+@media (max-width: 860px) { .situacao { grid-template-columns: 1fr 1fr; gap: 12px 0; } .num { font-size: 32px; } .situacao > div + div { padding-left: 12px; } }
