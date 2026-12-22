@@ -648,3 +648,12 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - **Baixa em lote** (aba Baixa manual → "Baixa em lote"): escolhe o mês e o núcleo, marca quem já pagou e grava um pagamento por atleta com o valor da mensalidade. Feita para janeiro de 2027.
 - Treinador não chama nenhuma dessas funções (o banco recusa) e não vê pagamentos.
 
+### Etapa 7c (relatório do Sicoob), 22/12/2026
+- Botão **Importar relatório do Sicoob** no topo de Mensalidades. Aceita planilha (.xlsx, .csv) e PDF.
+- **O arquivo é lido no navegador** (`src/lib/sicoob.ts` e `sicoob-arquivo.ts`); só os boletos já separados vão ao servidor quando a pessoa clica em Importar. Assim dá para conferir a leitura de um relatório real sem gravar nada.
+- PDF com **unpdf** (texto com posição na página): cada valor é ligado à coluna pela posição (x) da linha de títulos, porque a ordem do texto muda de uma linha para outra. Sem títulos, usa o tipo do valor e a ordem.
+- **Conferência automática:** a prévia compara quantidade e soma de cada grupo com os totais impressos no relatório e avisa quando não bate (importar mesmo assim pede confirmação).
+- Grava **todas as linhas** (`importar_relatorio_banco`, uma transação). Reimportar não duplica (Nosso Número + data); se nada for novo, nada é gravado. Grupos: 58, 68, 215 = pago; 11 = baixa por prazo; 82 = cancelado; outros = não classificado (também pelo título).
+- **Importar não dá baixa em nenhuma mensalidade**: os pagos ficam "a conferir" (aba A conferir e número "a conferir" do painel, pelo mês do vencimento) até a conciliação (7d).
+- O leitor foi feito pela descrição do relatório (9.2), sem o arquivo real; os arquivos fictícios estão em `testes/ficticios/sicoob-relatorio-ficticio.*` (gerados por `node scripts/gerar-relatorio-ficticio.mjs`). Validar com o relatório real (só a prévia, sem importar no juventus-dev).
+

@@ -46,10 +46,14 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
     supabase.from("cobrancas").select("id", { count: "exact", head: true }).eq("competencia", competencia),
   ]);
   const mes = (cobrancasMes ?? []) as Cobranca[];
+  // boletos pagos deste mês (pelo vencimento) ainda não ligados a uma atleta; sem filtro de núcleo/turma
+  const fimMes = new Date(Date.UTC(Number(competencia.slice(0, 4)), Number(competencia.slice(5, 7)), 0)).toISOString().slice(0, 10);
+  const { count: aConferir } = nucleo || turma ? { count: 0 } : await supabase.from("boletos").select("id", { count: "exact", head: true })
+    .eq("conciliacao", "a_conferir").gte("vencimento", competencia).lte("vencimento", fimMes);
 
   const conta = (s: string) => mes.filter((c) => c.situacao_atual === s).length;
   const soma = (s: string[]) => mes.filter((c) => s.includes(c.situacao_atual)).reduce((t, c) => t + Number(c.valor_esperado), 0);
-  const numeros = { pagas: conta("paga"), aberto: conta("em_aberto"), atraso: conta("em_atraso"), conferir: 0, isentas: conta("isenta") + conta("cancelada") };
+  const numeros = { pagas: conta("paga"), aberto: conta("em_aberto"), atraso: conta("em_atraso"), conferir: aConferir ?? 0, isentas: conta("isenta") + conta("cancelada") };
   const base = numeros.pagas + numeros.aberto + numeros.atraso + numeros.conferir || 1;
   const pct = (n: number) => `${(n / base) * 100}%`;
 

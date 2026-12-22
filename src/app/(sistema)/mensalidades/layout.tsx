@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Abas } from "@/components/Abas";
 import { exigirPapel } from "@/lib/usuario";
 
@@ -16,6 +17,7 @@ export default async function LayoutMensalidades({ children }: { children: React
           <h1>Mensalidades</h1>
           <p className="sub">Cobranças de cada mês, pelos boletos do Sicoob e pelas baixas manuais.</p>
         </div>
+        <div className="acoes"><Link href="/mensalidades/importar" className="botao">Importar relatório do Sicoob</Link></div>
       </div>
       <Abas abas={ABAS} />
       {children}

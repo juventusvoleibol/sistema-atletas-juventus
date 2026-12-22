@@ -117,3 +117,78 @@ export async function registrarBaixaLote(_: EstadoAcao, dados: FormData): Promis
   if (error) return mensagemDoBanco(error);
   voltarCom(dados.get("volta"), `Baixa em lote registrada: ${n} ${n === 1 ? "mensalidade marcada" : "mensalidades marcadas"} como pagas.`);
 }
+
+// ---------------------------------------------------------------------------
+// Etapa 7c: relatório do Sicoob (lido no navegador; aqui só confere e grava)
+// ---------------------------------------------------------------------------
+
+export type BoletoEnviado = {
+  grupo_codigo: number | null; grupo_titulo: string; classificacao: string; sacado: string; nosso_numero: string; seu_numero: string | null;
+  valor: number | null; valor_cobrado: number | null; valor_mora: number | null; valor_desconto: number | null; valor_acrescimos: number | null;
+  vencimento: string | null; data_liquidacao: string; data_credito: string | null; data_limite: string | null;
+};
+
+/** Antes de gravar: este arquivo já foi importado? Quais boletos já estão no sistema? */
+export async function verificarRelatorio(hash: string, chaves: string[]): Promise<{ erro?: string; jaImportado?: { em: string; por: string | null }; existentes: string[] }> {
+  const supabase = await clienteFinanceiro();
+  if (!supabase) return { erro: "Só a administração e o financeiro podem importar o relatório do banco.", existentes: [] };
+  const { data: anterior } = await supabase.from("relatorios_banco").select("criado_em, perfis(nome)").eq("arquivo_hash", hash).order("criado_em").limit(1).maybeSingle();
+  const numeros = [...new Set(chaves.map((c) => c.split("|")[0]))].slice(0, 5000);
+  const existentes = new Set<string>();
+  for (let i = 0; i < numeros.length; i += 300) {
+    const { data } = await supabase.from("boletos").select("nosso_numero, data_liquidacao").in("nosso_numero", numeros.slice(i, i + 300));
+    (data ?? []).forEach((b) => existentes.add(`${b.nosso_numero}|${b.data_liquidacao}`));
+  }
+  return {
+    jaImportado: anterior ? { em: anterior.criado_em as string, por: (anterior.perfis as unknown as { nome: string } | null)?.nome ?? null } : undefined,
+    existentes: chaves.filter((c) => existentes.has(c)),
+  };
+}
+
+const CLASSIFICACOES = ["pago", "baixa_prazo", "cancelado", "nao_classificado"];
+const dataOuNulo = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+const numeroOuNulo = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) < 1e7 ? Math.round(v * 100) / 100 : null);
+const textoCurto = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+
+/** Grava o relatório: todas as linhas lidas, sem duplicar. Não dá baixa em nada (isso é a conciliação). */
+export async function importarRelatorio(dados: {
+  arquivo_nome: string; arquivo_hash: string; formato: string; periodo_ini: string | null; periodo_fim: string | null;
+  boletos: BoletoEnviado[]; conferencia: unknown[];
+}): Promise<{ erro?: string }> {
+  const supabase = await clienteFinanceiro();
+  if (!supabase) return { erro: "Só a administração e o financeiro podem importar o relatório do banco." };
+  if (!Array.isArray(dados.boletos) || dados.boletos.length > 5000) return { erro: "Relatório grande demais. Importe períodos menores." };
+
+  // o arquivo foi lido no navegador: confere cada campo antes de gravar
+  const boletos = dados.boletos.map((b) => ({
+    grupo_codigo: Number.isInteger(b.grupo_codigo) ? b.grupo_codigo : null,
+    grupo_titulo: textoCurto(b.grupo_titulo, 120),
+    classificacao: CLASSIFICACOES.includes(b.classificacao) ? b.classificacao : "nao_classificado",
+    sacado: textoCurto(b.sacado, 200),
+    nosso_numero: textoCurto(b.nosso_numero, 30),
+    seu_numero: textoCurto(b.seu_numero, 40) || null,
+    valor: numeroOuNulo(b.valor), valor_cobrado: numeroOuNulo(b.valor_cobrado), valor_mora: numeroOuNulo(b.valor_mora),
+    valor_desconto: numeroOuNulo(b.valor_desconto), valor_acrescimos: numeroOuNulo(b.valor_acrescimos),
+    vencimento: dataOuNulo(b.vencimento), data_liquidacao: dataOuNulo(b.data_liquidacao),
+    data_credito: dataOuNulo(b.data_credito), data_limite: dataOuNulo(b.data_limite),
+  }));
+  const ruim = boletos.findIndex((b) => !b.sacado || !b.nosso_numero || !b.data_liquidacao || (b.valor === null && b.valor_cobrado === null));
+  if (ruim >= 0) return { erro: `O boleto ${boletos[ruim].nosso_numero || ruim + 1} está incompleto. Leia o arquivo de novo.` };
+
+  const { data, error } = await supabase.rpc("importar_relatorio_banco", {
+    p: {
+      arquivo_nome: textoCurto(dados.arquivo_nome, 200), arquivo_hash: textoCurto(dados.arquivo_hash, 64),
+      formato: dados.formato === "pdf" ? "pdf" : "planilha",
+      periodo_ini: dataOuNulo(dados.periodo_ini), periodo_fim: dataOuNulo(dados.periodo_fim),
+      boletos, conferencia: Array.isArray(dados.conferencia) ? dados.conferencia.slice(0, 50) : [],
+    },
+  });
+  if (error) {
+    return { erro: error.code === "P0001" || error.code === "42501" ? error.message : `O relatório não foi gravado (nada mudou). ${error.message}` };
+  }
+  const r = data as { novos: number; repetidos: number; por_classificacao: Record<string, { quantidade: number }> };
+  const pagos = r.por_classificacao.pago?.quantidade ?? 0;
+  voltarCom("/mensalidades/importar",
+    `Relatório importado: ${r.novos} ${r.novos === 1 ? "boleto novo" : "boletos novos"}${r.repetidos ? ` (${r.repetidos} já estavam no sistema e foram ignorados)` : ""}. ` +
+    `${pagos} ${pagos === 1 ? "pago ficou" : "pagos ficaram"} na aba A conferir até a conciliação.`);
+}
