@@ -625,3 +625,10 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Planilha fictícia para testes: `testes/ficticios/` (gerada por `node scripts/gerar-planilha-ficticia.mjs`, com CPFs que casam com o seed).
 - **Linhas com problema são editáveis** (pedido do dono): cada linha aparece como formulário (Atleta; Pai e Mãe lado a lado; Responsável financeiro), com o campo do problema em destaque e a turma em lista de escolha. "Corrigir e importar" reprocessa só aquela linha com as mesmas regras e grava na hora; se ainda houver problema, o motivo é atualizado. "Tirar da lista sem importar" para respostas duplicadas ou de teste.
 
+### Etapa 6 (listas em PDF), 22/12/2026
+- Geração de PDF: **@react-pdf/renderer**, no servidor (rota `POST /listas/pdf`). Motivo: gera um arquivo PDF de verdade (funciona igual no computador e no celular, sem depender da janela de impressão do navegador) e permite gravar o registro **antes** de entregar o PDF. Fontes Barlow e o escudo ficam em `src/lib/pdf/recursos/`.
+- **Registro obrigatório:** se não conseguir gravar em `listas_geradas`, o PDF não é gerado. Guarda quem, quando, título, filtros (com a descrição), campos e os IDs das atletas.
+- Filtros: núcleo, turma, categoria, situação da matrícula (padrão: ativa), idade (de/até), qualquer campo da atleta ("contém") e, para treinador, "só as minhas turmas".
+- Prévia na própria tela, igual ao PDF (até 100 linhas). Paisagem automática com mais de 5 colunas ou colunas largas. Ordem por turma mostra um título por turma.
+- Textos neutros: "matrícula ativa" em vez de "ativas".
+

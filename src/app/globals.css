@@ -251,3 +251,31 @@ dialog.confirmacao.perigo { border-top-color: var(--bordo); }
 .lado-a-lado { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
 .campos.duas { grid-template-columns: 1fr 1fr; }
 @media (max-width: 860px) { .lado-a-lado { grid-template-columns: 1fr; } }
+
+/* Listas em PDF */
+.duas-listas { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; }
+.filtros-lista { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.filtros-lista select, .filtros-lista input { border: 1px solid var(--linha); border-radius: 4px; padding: 7px 10px; background: #fff; }
+.filtros-lista .idade { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--grafite); }
+.filtros-lista .idade input { width: 56px; }
+.check-linha { display: flex; gap: 6px; align-items: center; font-size: 14px; margin-bottom: 10px; }
+.check-linha input, .grupo-campos input, .lista-sel input, .checks input[type=radio] { accent-color: var(--verde); }
+.lista-sel { max-height: 420px; overflow-y: auto; border: 1px solid var(--linha); border-radius: 4px; }
+.lista-sel label { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--linha); cursor: pointer; font-size: 14px; }
+.lista-sel label:last-child { border-bottom: 0; }
+.lista-sel label.fora { color: var(--suave); text-decoration: line-through; }
+.lista-sel .fraco { margin-left: auto; font-size: 13px; }
+.grupo-campos { columns: 2; column-gap: 16px; font-size: 14px; margin-bottom: 10px; }
+.grupo-campos label { display: flex; gap: 8px; align-items: center; padding: 3px 0; break-inside: avoid; cursor: pointer; }
+.folha { background: #fff; border: 1px solid var(--linha); padding: 28px 32px; margin: 10px 0 20px; }
+.folha-topo { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid var(--bordo); padding-bottom: 12px; margin-bottom: 14px; }
+.folha-topo .fraco { margin: 2px 0 0; }
+.folha-titulo { font-size: 24px; margin: 0; }
+.folha table { font-size: 13px; }
+.folha th { color: var(--grafite); font-weight: 600; background: var(--fundo); padding: 7px 8px; }
+.folha td { padding: 6px 8px; }
+.folha tbody tr:nth-child(even) td { background: #fafafa; }
+.folha-rodape { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--suave); margin-top: 14px; border-top: 1px solid var(--linha); padding-top: 8px; }
+@media (max-width: 860px) { .duas-listas { grid-template-columns: 1fr; } .grupo-campos { columns: 1; } }
+.tabela-listas td { vertical-align: top; }
+.folha tr.grupo-previa td { background: #fff !important; color: var(--bordo); font-family: var(--cond); font-weight: 600; font-size: 15px; padding-top: 12px; }

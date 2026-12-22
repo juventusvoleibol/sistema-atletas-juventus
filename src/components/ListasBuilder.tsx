@@ -1,0 +1,239 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { normalizar } from "@/lib/normalizacao";
+import { ordenarLista, type AtletaLista, type Coluna } from "@/lib/listas";
+
+type Props = {
+  atletas: AtletaLista[];
+  colunas: Coluna[];
+  nucleos: { id: string; nome: string }[];
+  turmas: { id: string; nome: string; nucleo_id: string }[];
+  categorias: { id: string; nome: string }[];
+  minhasTurmas: string[];
+  nomeUsuario: string;
+};
+
+const SITUACOES = [
+  { valor: "ativa", rotulo: "Matrícula ativa" },
+  { valor: "afastada", rotulo: "Matrícula afastada" },
+  { valor: "desligada", rotulo: "Matrícula desligada" },
+  { valor: "sem", rotulo: "Sem matrícula" },
+  { valor: "", rotulo: "Qualquer situação" },
+];
+
+const PADRAO = ["nome", "cpf", "mae.nome", "mae.cpf", "pai.nome", "pai.cpf"];
+
+/** Montagem da lista: filtros, tirar ou incluir atletas, campos, título, prévia e PDF. */
+export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, minhasTurmas, nomeUsuario }: Props) {
+  const [nucleo, setNucleo] = useState("");
+  const [turma, setTurma] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [situacao, setSituacao] = useState("ativa");
+  const [idadeDe, setIdadeDe] = useState("");
+  const [idadeAte, setIdadeAte] = useState("");
+  const [soMinhas, setSoMinhas] = useState(false);
+  const [campoFiltro, setCampoFiltro] = useState("");
+  const [valorFiltro, setValorFiltro] = useState("");
+  const [fora, setFora] = useState<Set<string>>(new Set());
+  const [escolhidas, setEscolhidas] = useState<string[]>(PADRAO.filter((c) => colunas.some((x) => x.chave === c)));
+  const [titulo, setTitulo] = useState("Listagem de Atletas");
+  const [ordem, setOrdem] = useState<"nome" | "turma">("nome");
+  const [gerando, setGerando] = useState(false);
+  const [mensagem, setMensagem] = useState<{ erro?: string; ok?: string }>({});
+
+  const filtradas = useMemo(() => {
+    const busca = normalizar(valorFiltro);
+    const de = idadeDe ? Number(idadeDe) : null;
+    const ate = idadeAte ? Number(idadeAte) : null;
+    return atletas.filter((a) =>
+      (!nucleo || a.nucleoId === nucleo) &&
+      (!turma || a.turmaId === turma) &&
+      (!categoria || a.categoriaId === categoria) &&
+      (!situacao || a.situacao === situacao) &&
+      (de === null || (a.idade !== null && a.idade >= de)) &&
+      (ate === null || (a.idade !== null && a.idade <= ate)) &&
+      (!soMinhas || (a.turmaId !== null && minhasTurmas.includes(a.turmaId))) &&
+      (!campoFiltro || !busca || normalizar(campoFiltro === "nome" ? a.nome : a.valores[campoFiltro]).includes(busca)));
+  }, [atletas, nucleo, turma, categoria, situacao, idadeDe, idadeAte, soMinhas, campoFiltro, valorFiltro, minhasTurmas]);
+
+  const incluidas = ordenarLista(filtradas.filter((a) => !fora.has(a.id)), ordem);
+  const colunasEscolhidas = colunas.filter((c) => escolhidas.includes(c.chave));
+  const valor = (a: AtletaLista, chave: string) => (chave === "nome" ? a.nome : a.valores[chave] ?? "");
+
+  const descricaoFiltros = [
+    nucleo ? nucleos.find((n) => n.id === nucleo)?.nome : "Todos os núcleos",
+    turma ? turmas.find((t) => t.id === turma)?.nome : null,
+    categoria ? categorias.find((c) => c.id === categoria)?.nome : null,
+    situacao ? SITUACOES.find((s) => s.valor === situacao)?.rotulo.toLowerCase() : null,
+    idadeDe || idadeAte ? `idade ${idadeDe || "…"} a ${idadeAte || "…"}` : null,
+    soMinhas ? "minhas turmas" : null,
+    campoFiltro && valorFiltro ? `${colunas.find((c) => c.chave === campoFiltro)?.rotulo}: "${valorFiltro}"` : null,
+  ].filter(Boolean).join(", ");
+
+  function alternarAtleta(id: string) {
+    const novo = new Set(fora);
+    if (novo.has(id)) novo.delete(id); else novo.add(id);
+    setFora(novo);
+  }
+
+  async function gerarPdf() {
+    setMensagem({});
+    if (!incluidas.length) { setMensagem({ erro: "Inclua pelo menos uma atleta." }); return; }
+    if (!colunasEscolhidas.length) { setMensagem({ erro: "Escolha pelo menos um campo." }); return; }
+    setGerando(true);
+    try {
+      const resposta = await fetch("/listas/pdf", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ids: incluidas.map((a) => a.id),
+          colunas: colunasEscolhidas.map((c) => c.chave),
+          titulo, ordem, descricaoFiltros,
+          filtros: { nucleo, turma, categoria, situacao, idadeDe, idadeAte, soMinhas, campoFiltro, valorFiltro, retiradas: fora.size },
+        }),
+      });
+      if (!resposta.ok) {
+        const corpo = await resposta.json().catch(() => ({}));
+        setMensagem({ erro: corpo.erro ?? "Não foi possível gerar o PDF. Tente de novo." });
+        return;
+      }
+      const arquivo = await resposta.blob();
+      const nome = /filename="([^"]+)"/.exec(resposta.headers.get("Content-Disposition") ?? "")?.[1] ?? "listagem.pdf";
+      const url = URL.createObjectURL(arquivo);
+      const a = document.createElement("a");
+      a.href = url; a.download = nome; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      setMensagem({ ok: `PDF gerado com ${incluidas.length} ${incluidas.length === 1 ? "atleta" : "atletas"}. A geração ficou registrada.` });
+    } catch {
+      setMensagem({ erro: "Sem conexão com o servidor. Confira a internet e tente de novo." });
+    } finally {
+      setGerando(false);
+    }
+  }
+
+  const hoje = new Date().toLocaleDateString("pt-BR");
+
+  return (
+    <>
+      <div className="duas-listas">
+        <div className="bloco">
+          <h2>1. Atletas</h2>
+          <div className="filtros-lista">
+            <select aria-label="Núcleo" value={nucleo} onChange={(e) => { setNucleo(e.target.value); setTurma(""); }}>
+              <option value="">Núcleo (todos)</option>
+              {nucleos.map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}
+            </select>
+            <select aria-label="Turma" value={turma} onChange={(e) => setTurma(e.target.value)} disabled={!nucleo}>
+              <option value="">Turma (todas)</option>
+              {turmas.filter((t) => t.nucleo_id === nucleo).map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+            </select>
+            <select aria-label="Categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+              <option value="">Categoria (todas)</option>
+              {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+            </select>
+            <select aria-label="Situação" value={situacao} onChange={(e) => setSituacao(e.target.value)}>
+              {SITUACOES.map((s) => <option key={s.valor} value={s.valor}>{s.rotulo}</option>)}
+            </select>
+            <label className="idade">Idade
+              <input aria-label="Idade de" inputMode="numeric" value={idadeDe} onChange={(e) => setIdadeDe(e.target.value.replace(/\D/g, ""))} placeholder="de" />
+              <input aria-label="Idade até" inputMode="numeric" value={idadeAte} onChange={(e) => setIdadeAte(e.target.value.replace(/\D/g, ""))} placeholder="até" />
+            </label>
+            <select aria-label="Filtrar por outro campo" value={campoFiltro} onChange={(e) => setCampoFiltro(e.target.value)}>
+              <option value="">Outro campo…</option>
+              {colunas.filter((c) => c.grupo === "Atleta").map((c) => <option key={c.chave} value={c.chave}>{c.rotulo}</option>)}
+            </select>
+            {campoFiltro && (
+              <input aria-label="Valor do campo" value={valorFiltro} onChange={(e) => setValorFiltro(e.target.value)} placeholder="contém…" />
+            )}
+          </div>
+          {minhasTurmas.length > 0 && (
+            <label className="check-linha"><input type="checkbox" checked={soMinhas} onChange={(e) => setSoMinhas(e.target.checked)} /> Só as minhas turmas</label>
+          )}
+          <div className="lista-sel" role="group" aria-label="Atletas da lista">
+            {filtradas.length ? filtradas.map((a) => (
+              <label key={a.id} className={fora.has(a.id) ? "fora" : ""}>
+                <input type="checkbox" checked={!fora.has(a.id)} onChange={() => alternarAtleta(a.id)} />
+                {a.nome}
+                <span className="fraco">{a.valores.turma}</span>
+              </label>
+            )) : <div className="vazio">Nenhuma atleta com estes filtros.</div>}
+          </div>
+          <div className="linha-acoes" style={{ marginTop: 10 }}>
+            <span className="fraco">
+              {incluidas.length} de {filtradas.length} na lista{fora.size ? ` (${filtradas.filter((a) => fora.has(a.id)).length} retiradas)` : ""}
+            </span>
+            <button type="button" className="link" onClick={() => setFora(new Set())}>Marcar todas</button>
+            <button type="button" className="link" onClick={() => setFora(new Set(filtradas.map((a) => a.id)))}>Desmarcar todas</button>
+          </div>
+        </div>
+
+        <div className="bloco">
+          <h2>2. Campos</h2>
+          {(["Atleta", "Responsáveis"] as const).map((g) => (
+            <div key={g}>
+              <h3>{g}</h3>
+              <div className="grupo-campos">
+                {colunas.filter((c) => c.grupo === g).map((c) => (
+                  <label key={c.chave}>
+                    <input type="checkbox" checked={escolhidas.includes(c.chave)}
+                      onChange={(e) => setEscolhidas(e.target.checked ? [...escolhidas, c.chave] : escolhidas.filter((x) => x !== c.chave))} />
+                    {c.rotulo}
+                  </label>
+                ))}
+              </div>
+            </div>
+          ))}
+          <h2 style={{ marginTop: 18 }}>3. Título e ordem</h2>
+          <div className="campo">
+            <label htmlFor="lista_titulo">Título do PDF</label>
+            <input id="lista_titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} />
+          </div>
+          <div className="checks">
+            <label><input type="radio" name="ordem" checked={ordem === "nome"} onChange={() => setOrdem("nome")} /> Ordem alfabética</label>
+            <label><input type="radio" name="ordem" checked={ordem === "turma"} onChange={() => setOrdem("turma")} /> Por turma</label>
+          </div>
+          {mensagem.erro && <div className="aviso erro" role="alert">{mensagem.erro}</div>}
+          {mensagem.ok && <div className="aviso" role="status">{mensagem.ok}</div>}
+          <button type="button" className="botao principal" onClick={gerarPdf} disabled={gerando}>
+            {gerando ? "Gerando PDF…" : "Baixar PDF"}
+          </button>
+        </div>
+      </div>
+
+      <h2>Prévia</h2>
+      <div className="folha rolagem">
+        <div className="folha-topo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/escudo-juventus.png" alt="" width={48} height={48} />
+          <div>
+            <h3 className="folha-titulo">{titulo || "Listagem de Atletas"}</h3>
+            <p className="fraco">Juventus Vôlei · {descricaoFiltros} · Total: {incluidas.length} {incluidas.length === 1 ? "atleta" : "atletas"}</p>
+          </div>
+        </div>
+        {colunasEscolhidas.length ? (
+          <table>
+            <thead><tr><th>#</th>{colunasEscolhidas.map((c) => <th key={c.chave}>{c.rotulo}</th>)}</tr></thead>
+            <tbody>
+              {incluidas.slice(0, 100).flatMap((a, i, todas) => {
+                const grupo = [a.valores.nucleo, a.valores.turma].filter(Boolean).join(" · ") || "Sem matrícula";
+                const anterior = i ? [todas[i - 1].valores.nucleo, todas[i - 1].valores.turma].filter(Boolean).join(" · ") || "Sem matrícula" : null;
+                const linhas = [];
+                if (ordem === "turma" && grupo !== anterior) {
+                  linhas.push(<tr key={`g-${a.id}`} className="grupo-previa"><td colSpan={colunasEscolhidas.length + 1}>{grupo}</td></tr>);
+                }
+                linhas.push(<tr key={a.id}><td className="fraco">{i + 1}</td>{colunasEscolhidas.map((c) => <td key={c.chave}>{valor(a, c.chave)}</td>)}</tr>);
+                return linhas;
+              })}
+            </tbody>
+          </table>
+        ) : <p className="vazio">Escolha os campos da lista.</p>}
+        {incluidas.length > 100 && <p className="fraco">A prévia mostra as 100 primeiras; o PDF terá as {incluidas.length}.</p>}
+        <div className="folha-rodape">
+          <span>Gerado em {hoje} por {nomeUsuario}</span>
+          <span>Documento com dados pessoais. Não compartilhe fora do clube.</span>
+        </div>
+      </div>
+    </>
+  );
+}
