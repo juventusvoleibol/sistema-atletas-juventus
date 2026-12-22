@@ -23,6 +23,9 @@ continua existindo só para testes, com dados fictícios. Siga na ordem e marque
        diário automático (o plano Free não tem). Conferir o preço atual na página de planos.
 2. [ ] Criar um **projeto novo** chamado `juventus-producao`:
        - região: **South America (São Paulo)**, para ficar perto e no Brasil;
+       - **o site e o banco precisam ficar na mesma região** (é a principal causa de lentidão): ao criar
+         o projeto em São Paulo, pedir ao Claude para trocar a região da Vercel em `vercel.json` de
+         `cle1` (Ohio, onde está o juventus-dev) para `gru1` (São Paulo);
        - senha do banco: **forte**, gerada pelo próprio Supabase e guardada num gerenciador de senhas
          (não em papel nem em mensagem).
 3. [ ] No computador do desenvolvimento, gerar os arquivos SQL de produção (pasta do projeto):

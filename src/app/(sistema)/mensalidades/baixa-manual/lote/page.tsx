@@ -35,7 +35,7 @@ export default async function BaixaLote(props: PageProps<"/mensalidades/baixa-ma
 
   return (
     <>
-      <p><Link href="/mensalidades/baixa-manual" className="link">← Baixa manual</Link></p>
+      <p><Link href="/mensalidades/baixa-manual" prefetch={false} className="link">← Baixa manual</Link></p>
       <form className="filtros" role="search">
         <select name="competencia" defaultValue={competencia.slice(0, 7)} aria-label="Mês">
           {opcoes.map((c) => <option key={c} value={c.slice(0, 7)}>{nomeCompetencia(c)}</option>)}

@@ -693,3 +693,15 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - **Desconto mudado recalcula** (pedido do dono, substitui em parte a regra da etapa 3 para descontos): ao salvar o desconto na ficha, as cobranças da atleta **em aberto e ainda não vencidas** passam a ter o valor novo (gatilho em `atleta_financeiro`); vencidas, pagas, isentas e canceladas não mudam. Valor zero vira isenta. Mudança de **preço** do núcleo continua não alterando cobranças já geradas.
 - **Sem o nome do banco na interface** (pedido do dono): as telas dizem "relatório do banco" / "internet banking". O nome só fica no código interno (`src/lib/sicoob.ts`) e neste documento. Relatórios fictícios renomeados para `testes/ficticios/relatorio-banco-ficticio*`.
 
+### Desempenho (vistoria pedida pelo dono), 22/12/2026
+Medido com ~800 atletas fictícias e 3 meses de cobranças.
+- **RLS uma vez por consulta:** as regras passam a usar `(select public.eh_admin())` etc. em vez de chamar a função linha a linha (migração `desempenho_rls`); consultas 50–70× mais rápidas, regras idênticas. O teste `seguranca.test.sql` falha se uma regra nova for escrita do jeito lento. **Migrações futuras: escrever as regras já com `(select ...)`.**
+- **Região:** o site roda na Vercel em **Cleveland (`cle1`, `vercel.json`)**, ao lado do Supabase do juventus-dev (Ohio, us-east-2). Na produção, criar o Supabase e a região da Vercel juntos (ver `docs/checklist-producao.md`).
+- Consultas independentes em paralelo (lista de atletas, ficha, responsáveis do painel).
+- Listas longas mostram **100 por vez** com "Mostrar mais" (Atletas e Painel); busca e filtros valem para todas.
+- Formulários das janelas ("Pagou", "Desfazer" etc.) só são montados ao abrir.
+- **Sem pré-carregamento** (`prefetch={false}`) no menu, nas abas e nos links de listas.
+- Perfil do usuário buscado uma vez por página (`cache` em `usuarioAtual`).
+- Escudo da tela em versão de 128 px (`public/escudo-juventus-128.png`, 6 KB).
+- Resultado: Atletas 0,8 s/1,2 MB → 0,2 s/0,17 MB; Painel 0,9 s/2,3 MB/33 mil elementos → 0,12 s/0,18 MB/menos de mil.
+

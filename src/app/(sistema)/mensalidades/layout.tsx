@@ -17,7 +17,7 @@ export default async function LayoutMensalidades({ children }: { children: React
           <h1>Mensalidades</h1>
           <p className="sub">Cobranças de cada mês, pelos boletos do banco e pelas baixas manuais.</p>
         </div>
-        <div className="acoes"><Link href="/mensalidades/importar" className="botao">Importar relatório do banco</Link></div>
+        <div className="acoes"><Link href="/mensalidades/importar" prefetch={false} className="botao">Importar relatório do banco</Link></div>
       </div>
       <Abas abas={ABAS} />
       {children}

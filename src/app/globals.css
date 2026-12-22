@@ -442,3 +442,4 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 .mais-acoes { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--linha); }
 .mais-acoes summary { cursor: pointer; font-size: 14px; }
 .seletor-mes { font-family: var(--cond); font-weight: 600; font-size: 22px; border: 1px solid var(--linha); border-radius: 4px; padding: 4px 8px; background: #fff; color: var(--texto); min-width: 210px; cursor: pointer; }
+.mostrar-mais { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 14px 0 4px; }

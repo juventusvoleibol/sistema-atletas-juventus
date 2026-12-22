@@ -16,55 +16,64 @@ export default async function Atletas(props: PageProps<"/atletas">) {
   const categoria = String(busca.categoria ?? "");
   const situacao = String(busca.situacao ?? "");
 
+  // quantas atletas mostrar (100 por vez; "Mostrar mais" aumenta). A busca e os filtros valem para todas.
+  const limite = Math.min(Math.max(Number(busca.mostrar) || 100, 100), 3000);
+  const verMensalidade = usuario.papel === "admin" || usuario.papel === "financeiro";
+  const termo = normalizar(q).replace(/[%_,()]/g, " ").trim();
+  const numeros = digitos(q);
+
   const supabase = await criarClienteServidor();
-  const [{ data: nucleos }, { data: turmas }, { data: categorias }] = await Promise.all([
+  // 1ª rodada: tudo o que não depende de nada, ao mesmo tempo
+  let respQ = supabase.from("responsaveis").select("id").limit(200);
+  respQ = numeros.length >= 3 && numeros.length === q.replace(/[\s.\-]/g, "").length
+    ? respQ.like("cpf", `%${numeros}%`)
+    : respQ.ilike("nome_normalizado", `%${termo}%`);
+  const [{ data: nucleos }, { data: turmas }, { data: categorias }, { data: temps }, { count: total }, { data: resps }] = await Promise.all([
     supabase.from("nucleos").select("id, nome").eq("ativo", true).order("nome"),
     supabase.from("turmas").select("id, nome, nucleo_id").eq("ativo", true),
     supabase.from("regras_categoria").select("id, nome").order("idade_max", { ascending: false }),
+    verMensalidade ? supabase.from("temporadas").select("ano, meses_cobrados") : Promise.resolve({ data: [] }),
+    supabase.from("atletas").select("id", { count: "exact", head: true }),
+    q ? respQ : Promise.resolve({ data: [] as { id: string }[] }),
   ]);
+
+  // atletas ligadas a responsáveis com esse nome ou CPF (só na busca)
+  let idsPorResp: string[] = [];
+  if (resps?.length) {
+    const { data: lig } = await supabase.from("atleta_responsaveis").select("atleta_id").in("responsavel_id", resps.map((r) => r.id));
+    idsPorResp = [...new Set((lig ?? []).map((l) => l.atleta_id as string))];
+  }
 
   let consulta = supabase
     .from("vw_atletas")
-    .select("id, nome, cpf, nucleo_nome, turma_nome, categoria_nome, situacao, temporada, resp_financeiro_nome, resp_financeiro_parentesco")
-    .order("nome");
+    .select("id, nome, cpf, nucleo_nome, turma_nome, categoria_nome, situacao, temporada, resp_financeiro_nome, resp_financeiro_parentesco", { count: "exact" })
+    .order("nome")
+    .range(0, limite - 1);
   if (nucleo) consulta = consulta.eq("nucleo_id", nucleo);
   if (turma) consulta = consulta.eq("turma_id", turma);
   if (categoria) consulta = consulta.eq("categoria_id", categoria);
   if (situacao === "sem") consulta = consulta.is("matricula_id", null);
   else if (situacao) consulta = consulta.eq("situacao", situacao);
-
   if (q) {
-    const termo = normalizar(q).replace(/[%_,()]/g, " ").trim();
-    const numeros = digitos(q);
-    // atletas ligadas a responsáveis com esse nome ou CPF
-    let respQ = supabase.from("responsaveis").select("id").limit(200);
-    respQ = numeros.length >= 3 && numeros.length === q.replace(/[\s.\-]/g, "").length
-      ? respQ.like("cpf", `%${numeros}%`)
-      : respQ.ilike("nome_normalizado", `%${termo}%`);
-    const { data: resps } = await respQ;
-    let idsPorResp: string[] = [];
-    if (resps?.length) {
-      const { data: lig } = await supabase.from("atleta_responsaveis").select("atleta_id").in("responsavel_id", resps.map((r) => r.id));
-      idsPorResp = [...new Set((lig ?? []).map((l) => l.atleta_id as string))];
-    }
     const condicoes = [`nome_normalizado.ilike.%${termo}%`];
     if (numeros.length >= 3) condicoes.push(`cpf.like.%${numeros}%`);
     if (idsPorResp.length) condicoes.push(`id.in.(${idsPorResp.join(",")})`);
     consulta = consulta.or(condicoes.join(","));
   }
-  const { data: atletas, error } = await consulta;
 
-  // Situação da mensalidade do mês (só admin e financeiro; o banco também esconde do treinador)
-  const verMensalidade = usuario.papel === "admin" || usuario.papel === "financeiro";
+  // 2ª rodada: a lista e a situação da mensalidade do mês, ao mesmo tempo
+  // (situação só para admin e financeiro; o banco também esconde do treinador)
+  const competenciaAtual = verMensalidade ? competenciaPadrao((temps ?? []) as { ano: number; meses_cobrados: number[] }[]) : "";
+  const [{ data: atletas, error, count: encontradas }, { data: cobs }] = await Promise.all([
+    consulta,
+    verMensalidade
+      ? supabase.from("vw_cobrancas").select("atleta_id, situacao_atual").eq("competencia", competenciaAtual).limit(5000)
+      : Promise.resolve({ data: [] as { atleta_id: string | null; situacao_atual: string }[] }),
+  ]);
   const situacaoMes = new Map<string, string>();
-  let competenciaAtual = "";
-  if (verMensalidade) {
-    const { data: temps } = await supabase.from("temporadas").select("ano, meses_cobrados");
-    competenciaAtual = competenciaPadrao((temps ?? []) as { ano: number; meses_cobrados: number[] }[]);
-    const { data: cobs } = await supabase.from("vw_cobrancas").select("atleta_id, situacao_atual").eq("competencia", competenciaAtual).limit(5000);
-    (cobs ?? []).forEach((c) => c.atleta_id && situacaoMes.set(c.atleta_id as string, c.situacao_atual as string));
-  }
-  const { count: total } = await supabase.from("atletas").select("id", { count: "exact", head: true });
+  (cobs ?? []).forEach((c) => c.atleta_id && situacaoMes.set(c.atleta_id as string, c.situacao_atual as string));
+  const faltam = Math.max(0, (encontradas ?? 0) - (atletas?.length ?? 0));
+  const linkMais = `/atletas?${new URLSearchParams({ ...(q ? { q } : {}), ...(nucleo ? { nucleo } : {}), ...(turma ? { turma } : {}), ...(categoria ? { categoria } : {}), ...(situacao ? { situacao } : {}), mostrar: String(limite + 200) })}`;
   const filtrando = q || nucleo || turma || categoria || situacao;
 
   return (
@@ -72,7 +81,7 @@ export default async function Atletas(props: PageProps<"/atletas">) {
       <div className="topo">
         <div>
           <h1>Atletas</h1>
-          <p className="sub">{atletas ? (filtrando ? `Mostrando ${atletas.length} de ${total ?? "?"} atletas` : `${atletas.length} atletas cadastradas`) : ""}</p>
+          <p className="sub">{atletas ? (filtrando ? `${encontradas ?? atletas.length} de ${total ?? "?"} atletas` : `${total ?? atletas.length} atletas no cadastro`) : ""}</p>
         </div>
         {usuario.papel === "admin" && (
           <div className="acoes"><Link href="/atletas/novo" className="botao">Cadastrar atleta</Link></div>
@@ -125,7 +134,7 @@ export default async function Atletas(props: PageProps<"/atletas">) {
             {atletas?.length ? (
               atletas.map((a) => (
                 <tr key={a.id}>
-                  <td><Link href={`/atletas/${a.id}`} className="linha-link">{a.nome}</Link></td>
+                  <td><Link href={`/atletas/${a.id}`} prefetch={false} className="linha-link">{a.nome}</Link></td>
                   <td>{a.nucleo_nome ?? "—"}</td>
                   <td>{a.turma_nome ?? "—"}</td>
                   <td className="ocultar-movel fraco">{a.categoria_nome ?? "—"}</td>
@@ -154,6 +163,12 @@ export default async function Atletas(props: PageProps<"/atletas">) {
             )}
           </tbody>
         </table>
+        {faltam > 0 && (
+          <div className="mostrar-mais">
+            <span className="fraco">Mostrando {atletas?.length} de {encontradas}.</span>
+            <Link href={linkMais} className="botao pequeno" scroll={false}>Mostrar mais {Math.min(faltam, 200)}</Link>
+          </div>
+        )}
       </div>
     </>
   );

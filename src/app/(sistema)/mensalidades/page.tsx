@@ -84,11 +84,15 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
   const comAtraso = todas.filter(([, a]) => a.atraso);
   const totalDe = (xs: typeof todas) => xs.reduce((t, [, a]) => t + a.total, 0);
   const lista = ver === "atraso" ? comAtraso : todas;
+  const limite = Math.min(Math.max(Number(busca.mostrar) || 100, 100), 3000); // 100 por vez; "Mostrar mais" aumenta
   lista.sort((a, b) => b[1].meses.length - a[1].meses.length || a[1].nome.localeCompare(b[1].nome, "pt-BR"));
-  const ids = lista.map(([id]) => id);
+  const visiveis = lista.slice(0, limite);
+  const ids = visiveis.map(([id]) => id);
   const resp = new Map<string, { nome: string | null; celular: string | null }>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await supabase.from("vw_atletas").select("id, resp_financeiro_nome, resp_financeiro_celular").in("id", ids.slice(i, i + 200));
+  const lotes = [];
+  for (let i = 0; i < ids.length; i += 200) lotes.push(ids.slice(i, i + 200));
+  // todos os pedaços ao mesmo tempo (antes iam um depois do outro)
+  for (const { data } of await Promise.all(lotes.map((l) => supabase.from("vw_atletas").select("id, resp_financeiro_nome, resp_financeiro_celular").in("id", l)))) {
     (data ?? []).forEach((r) => resp.set(r.id as string, { nome: r.resp_financeiro_nome, celular: r.resp_financeiro_celular }));
   }
   const volta = link({});
@@ -98,7 +102,7 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
   const cartao = (chave: Ver | "conferir", rotulo: string, n: number, valor: number | null, classe: string) => {
     const href = chave === "conferir" ? "/mensalidades/conferir" : link({ ver: chave === "aberto" ? "" : chave });
     return (
-      <Link href={href} className={`cartao-situacao ${classe} ${ver === chave ? "ativo" : ""}`} aria-current={ver === chave ? "true" : undefined}>
+      <Link href={href} prefetch={false} className={`cartao-situacao ${classe} ${ver === chave ? "ativo" : ""}`} aria-current={ver === chave ? "true" : undefined}>
         <span className="cartao-num">{n}</span>
         <span className="cartao-rotulo">{rotulo}</span>
         {valor !== null && <span className="cartao-valor">{formatarReal(valor)}</span>}
@@ -111,9 +115,9 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
       <LembrarFiltroPainel competencia={competencia.slice(0, 7)} nucleo={nucleo} turma={turma} />
       <div className="painel-topo">
         <div className="navega-mes">
-          {pos > 0 ? <Link href={link({ competencia: opcoes[pos - 1].slice(0, 7) })} className="botao discreto pequeno" aria-label="Mês anterior">‹</Link> : <span className="botao discreto pequeno desligado">‹</span>}
+          {pos > 0 ? <Link href={link({ competencia: opcoes[pos - 1].slice(0, 7) })} prefetch={false} className="botao discreto pequeno" aria-label="Mês anterior">‹</Link> : <span className="botao discreto pequeno desligado">‹</span>}
           <SeletorMes atual={competencia} opcoes={opcoes.map((c) => ({ valor: c, rotulo: maiuscula(nomeCompetencia(c)), href: link({ competencia: c.slice(0, 7) }) }))} />
-          {pos < opcoes.length - 1 ? <Link href={link({ competencia: opcoes[pos + 1].slice(0, 7) })} className="botao discreto pequeno" aria-label="Próximo mês">›</Link> : <span className="botao discreto pequeno desligado">›</span>}
+          {pos < opcoes.length - 1 ? <Link href={link({ competencia: opcoes[pos + 1].slice(0, 7) })} prefetch={false} className="botao discreto pequeno" aria-label="Próximo mês">›</Link> : <span className="botao discreto pequeno desligado">›</span>}
         </div>
         <form className="filtros painel-filtros" role="search">
           <input type="hidden" name="competencia" value={competencia.slice(0, 7)} />
@@ -131,7 +135,7 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
             ))}
           </select>
           <button className="botao pequeno">Filtrar</button>
-          {(nucleo || turma) && <Link href={link({ nucleo: "", turma: "" })} className="link">Limpar</Link>}
+          {(nucleo || turma) && <Link href={link({ nucleo: "", turma: "" })} prefetch={false} className="link">Limpar</Link>}
         </form>
       </div>
 
@@ -181,7 +185,7 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
                 {pagasOrdem.length ? pagasOrdem.map((c) => (
                   <li key={c.id}>
                     <div className="la-quem">
-                      {c.atleta_id ? <Link href={`/atletas/${c.atleta_id}`} className="la-nome">{c.atleta_nome}</Link> : <span className="la-nome">(excluída)</span>}
+                      {c.atleta_id ? <Link href={`/atletas/${c.atleta_id}`} prefetch={false} className="la-nome">{c.atleta_nome}</Link> : <span className="la-nome">(excluída)</span>}
                       <span className="fraco">{c.nucleo_nome}</span>
                     </div>
                     <span className="fraco la-meio">{c.pagamento_forma ? `${FORMAS_PAGAMENTO[c.pagamento_forma] ?? c.pagamento_forma} · ${formatarData(c.pagamento_data)}` : ""}</span>
@@ -198,12 +202,12 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
                 {lista.length ? `${lista.length} ${lista.length === 1 ? "atleta" : "atletas"} · total ${formatarReal(lista.reduce((t, [, a]) => t + a.total, 0))}` : ""}
               </p>
               <ul className="lista-atletas">
-                {lista.length ? lista.map(([id, a]) => {
+                {visiveis.length ? visiveis.map(([id, a]) => {
                   const r = resp.get(id);
                   return (
                     <li key={id}>
                       <div className="la-quem">
-                        <Link href={`/atletas/${id}`} className="la-nome">{a.nome}</Link>
+                        <Link href={`/atletas/${id}`} prefetch={false} className="la-nome">{a.nome}</Link>
                         <span className="fraco">{[a.nucleo, r?.nome, r?.celular].filter(Boolean).join(" · ")}</span>
                       </div>
                       <span className={`selo ${a.atraso ? "atraso" : "neutro"} la-meio`}>{a.meses.join(", ")}</span>
@@ -213,6 +217,12 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
                   );
                 }) : <li className="fraco">{ver === "atraso" ? "Ninguém em atraso." : "Ninguém em aberto até este mês."}</li>}
               </ul>
+              {lista.length > visiveis.length && (
+                <div className="mostrar-mais">
+                  <span className="fraco">Mostrando {visiveis.length} de {lista.length}.</span>
+                  <Link href={link({ mostrar: String(limite + 200) })} className="botao pequeno" scroll={false} prefetch={false}>Mostrar mais {Math.min(lista.length - visiveis.length, 200)}</Link>
+                </div>
+              )}
             </>
           )}
           <details className="mais-acoes">

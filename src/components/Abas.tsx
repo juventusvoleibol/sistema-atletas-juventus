@@ -14,7 +14,7 @@ export function Abas({ abas }: { abas: Aba[] }) {
         const dentro = (h: string) => caminho === h || caminho.startsWith(h + "/");
         const ativa = (a.exata ? caminho === a.href : dentro(a.href)) || (a.tambem ?? []).some(dentro);
         return (
-          <Link key={a.href} href={a.href} aria-current={ativa ? "page" : undefined}>
+          <Link key={a.href} href={a.href} prefetch={false} aria-current={ativa ? "page" : undefined}>
             {a.rotulo}
           </Link>
         );

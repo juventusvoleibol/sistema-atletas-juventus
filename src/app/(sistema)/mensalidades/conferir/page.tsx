@@ -62,7 +62,7 @@ export default async function AConferir() {
             </ul>
           </>
         ) : (
-          <p className="fraco" style={{ margin: 0 }}>Todos os boletos pagos já foram ligados às mensalidades. <Link href="/mensalidades/importar" className="link">Importar relatório do banco</Link></p>
+          <p className="fraco" style={{ margin: 0 }}>Todos os boletos pagos já foram ligados às mensalidades. <Link href="/mensalidades/importar" prefetch={false} className="link">Importar relatório do banco</Link></p>
         )}
       </div>
 

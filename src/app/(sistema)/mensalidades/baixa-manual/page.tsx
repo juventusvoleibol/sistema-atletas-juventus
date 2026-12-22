@@ -66,7 +66,7 @@ export default async function BaixaManual(props: PageProps<"/mensalidades/baixa-
       <div className="bloco">
         <div className="cabecalho-bloco">
           <h2>Registrar pagamento</h2>
-          <Link href="/mensalidades/baixa-manual/lote" className="link">Baixa em lote (vários de uma vez) →</Link>
+          <Link href="/mensalidades/baixa-manual/lote" prefetch={false} className="link">Baixa em lote (vários de uma vez) →</Link>
         </div>
         <p className="fraco" style={{ marginTop: -4 }}>Para pagamentos fora do boleto, como Pix de mensalidade atrasada. Procure pela atleta ou pela pessoa responsável.</p>
         <form className="filtros" role="search">
@@ -79,7 +79,7 @@ export default async function BaixaManual(props: PageProps<"/mensalidades/baixa-
             <tbody>
               {encontradas.length ? encontradas.map((a) => (
                 <tr key={a.id}>
-                  <td><Link href={`/atletas/${a.id}`} className="linha-link">{a.nome}</Link></td>
+                  <td><Link href={`/atletas/${a.id}`} prefetch={false} className="linha-link">{a.nome}</Link></td>
                   <td className="ocultar-movel fraco">{a.nucleo ?? "—"}</td>
                   <td>
                     {a.cobrancas.length

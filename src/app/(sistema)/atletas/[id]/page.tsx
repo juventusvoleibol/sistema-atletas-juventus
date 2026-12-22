@@ -25,23 +25,31 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
   const verFinanceiro = admin || usuario.papel === "financeiro";
 
   const supabase = await criarClienteServidor();
-  const [{ data: atleta }, { data: matriculas }, { data: ligacoes }, { data: resumo }, apoio] = await Promise.all([
+  type CobrancaFicha = {
+    id: string; competencia: string; vencimento: string; valor_tabela: number; desconto: number; valor_esperado: number; situacao_atual: string;
+    observacao: string | null; pagamento_id: string | null; pagamento_forma: string | null; pagamento_data: string | null;
+  };
+  // tudo o que só depende do id, ao mesmo tempo (desconto e mensalidades só para admin e financeiro)
+  const [{ data: atleta }, { data: matriculas }, { data: ligacoes }, { data: resumo }, apoio, { data: fin }, { data: cobs }] = await Promise.all([
     supabase.from("atletas").select("*").eq("id", id).maybeSingle(),
     supabase.from("matriculas").select("id, temporada, turma_id, situacao, data_entrada").eq("atleta_id", id).order("temporada", { ascending: false }),
     supabase.from("atleta_responsaveis").select("parentesco, financeiro, responsaveis(id, nome, cpf, celular, email)").eq("atleta_id", id),
     supabase.from("vw_atletas").select("nucleo_id, nucleo_nome, turma_nome, categoria_nome, categoria_manual").eq("id", id).maybeSingle(),
     carregarApoioFormulario(supabase),
+    verFinanceiro ? supabase.from("atleta_financeiro").select("desconto_tipo, desconto_valor, desconto_motivo").eq("atleta_id", id).maybeSingle() : Promise.resolve({ data: null }),
+    verFinanceiro
+      ? supabase.from("vw_cobrancas").select("id, competencia, vencimento, valor_tabela, desconto, valor_esperado, situacao_atual, observacao, pagamento_id, pagamento_forma, pagamento_data")
+        .eq("atleta_id", id).order("competencia", { ascending: false })
+      : Promise.resolve({ data: [] }),
   ]);
   if (!atleta) notFound();
   const matricula = matriculas?.[0] ?? null;
 
   // Dinheiro: só para admin e financeiro (o banco também bloqueia o treinador)
   type Financeiro = { desconto_tipo: TipoDesconto | null; desconto_valor: number | null; desconto_motivo: string | null };
-  let financeiro = null as Financeiro | null;
+  const financeiro = (fin ?? null) as Financeiro | null;
   let preco: number | null = null;
   if (verFinanceiro) {
-    const { data: f } = await supabase.from("atleta_financeiro").select("desconto_tipo, desconto_valor, desconto_motivo").eq("atleta_id", id).maybeSingle();
-    financeiro = f as Financeiro | null;
     if (matricula && resumo?.nucleo_id) {
       const { data: precos } = await supabase.from("precos").select("turma_id, valor")
         .eq("nucleo_id", resumo.nucleo_id).eq("temporada", matricula.temporada);
@@ -50,14 +58,7 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
     }
   }
   const mensalidade = calcularMensalidade(preco, financeiro?.desconto_tipo, financeiro?.desconto_valor);
-  type CobrancaFicha = {
-    id: string; competencia: string; vencimento: string; valor_tabela: number; desconto: number; valor_esperado: number; situacao_atual: string;
-    observacao: string | null; pagamento_id: string | null; pagamento_forma: string | null; pagamento_data: string | null;
-  };
-  const cobrancas: CobrancaFicha[] = verFinanceiro
-    ? (((await supabase.from("vw_cobrancas").select("id, competencia, vencimento, valor_tabela, desconto, valor_esperado, situacao_atual, observacao, pagamento_id, pagamento_forma, pagamento_data")
-        .eq("atleta_id", id).order("competencia", { ascending: false })).data ?? []) as CobrancaFicha[])
-    : [];
+  const cobrancas = (cobs ?? []) as CobrancaFicha[];
 
   type Resp = { id: string; nome: string; cpf: string | null; celular: string | null; email: string | null };
   const responsaveis = (ligacoes ?? [])

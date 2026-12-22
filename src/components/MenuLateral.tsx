@@ -11,7 +11,7 @@ export function MenuLateral({ itens }: { itens: ItemMenu[] }) {
       {itens.map((item) => {
         const ativo = caminho === item.href || caminho.startsWith(item.href + "/");
         return (
-          <Link key={item.href} href={item.href} aria-current={ativo ? "page" : undefined}>
+          <Link key={item.href} href={item.href} prefetch={false} aria-current={ativo ? "page" : undefined}>
             {item.rotulo}
           </Link>
         );

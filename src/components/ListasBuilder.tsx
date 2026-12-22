@@ -268,7 +268,7 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
       <div className="folha rolagem">
         <div className="folha-topo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/escudo-juventus.png" alt="" width={48} height={48} />
+          <img src="/escudo-juventus-128.png" alt="" width={48} height={48} />
           <div>
             <h3 className="folha-titulo">{titulo || "Listagem de Atletas"}</h3>
             <p className="fraco">Juventus Vôlei · {descricaoFiltros} · Total: {incluidas.length} {incluidas.length === 1 ? "atleta" : "atletas"}</p>

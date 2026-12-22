@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
-select plan(8);
+select plan(9);
 
 select is_empty($$select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity$$, 'toda tabela tem RLS ligado');
@@ -23,6 +23,12 @@ select is_empty($$select table_name from information_schema.role_table_grants wh
   'quem não está logado não tem acesso a nenhuma tabela');
 select is_empty($$select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')$$, 'quem não está logado não chama nenhuma função');
+
+select is_empty($$select tablename || '.' || policyname from pg_policies
+  where schemaname = 'public'
+    and (coalesce(qual, '') ~ '(^|[^(])(public\.)?(eh_admin_ou_financeiro|eh_admin|usuario_ativo)\(\)' and coalesce(qual, '') !~ 'SELECT (public\.)?(eh_admin|usuario_ativo)'
+      or coalesce(with_check, '') ~ '(^|[^(])(public\.)?(eh_admin_ou_financeiro|eh_admin|usuario_ativo)\(\)' and coalesce(with_check, '') !~ 'SELECT (public\.)?(eh_admin|usuario_ativo)')$$,
+  'regras conferem o perfil uma vez por consulta (desempenho)');
 
 select * from finish();
 rollback;

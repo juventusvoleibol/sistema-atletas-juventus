@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import type { Papel } from "@/lib/perfis";
 
@@ -9,8 +10,11 @@ export type Usuario = {
   papel: Papel | null; // vazio = sem perfil ou desativado
 };
 
-/** Usuário logado e seu perfil. Redireciona para o login se não houver sessão. */
-export async function usuarioAtual(): Promise<Usuario> {
+/**
+ * Usuário logado e seu perfil. Redireciona para o login se não houver sessão.
+ * Guardado durante o carregamento da página: o menu e a página usam a mesma consulta.
+ */
+export const usuarioAtual = cache(async (): Promise<Usuario> => {
   const supabase = await criarClienteServidor();
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
@@ -28,7 +32,7 @@ export async function usuarioAtual(): Promise<Usuario> {
     nome: perfil?.nome ?? (claims.email as string) ?? "",
     papel: perfil?.ativo ? (perfil.papel as Papel) : null,
   };
-}
+});
 
 /** Garante que o usuário tem um dos perfis; senão volta para a tela de atletas. */
 export async function exigirPapel(papeis: Papel[]): Promise<Usuario> {
