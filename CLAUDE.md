@@ -639,4 +639,5 @@ Valem por cima do que estiver diferente nas seções anteriores.
 - Painel abre no mês atual; se ainda não há temporada do ano, no primeiro mês da próxima (em dez/2026, janeiro de 2027). Números: pagas, em aberto (no prazo), em atraso, a conferir (a partir da etapa 7d). Lista de quem está em aberto: todos os meses em aberto até o mês escolhido, por atleta.
 - Lista de atletas mostra a mensalidade do mês para admin e financeiro; a ficha mostra o histórico de cobranças (treinador não vê nada disso).
 - Matrícula afastada ou desligada depois de gerada a cobrança: a cobrança continua; cancelar ou isentar fica na etapa 7b.
+- **Permissões explícitas em toda migração** (problema encontrado no juventus-dev): no projeto da nuvem, objetos novos (visões, funções) não ganham acesso automático para `authenticated`. Toda migração que cria visão ou função usada pelo site precisa de `grant select`/`grant execute` explícito. O RLS das tabelas continua protegendo os dados.
 

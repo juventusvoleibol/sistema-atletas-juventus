@@ -129,3 +129,9 @@ left join public.nucleos n on n.id = c.nucleo_id
 left join public.turmas t on t.id = c.turma_id;
 
 create index if not exists cobrancas_atleta_idx on public.cobrancas (atleta_id, competencia desc);
+
+-- Permissões explícitas: em alguns projetos do Supabase objetos novos não ganham
+-- acesso automático. O RLS das tabelas continua valendo (treinador não vê nada).
+grant select on public.vw_cobrancas to authenticated;
+grant execute on function public.hoje() to authenticated;
+grant execute on function public.aplicar_desconto(numeric, public.tipo_desconto, numeric) to authenticated;
