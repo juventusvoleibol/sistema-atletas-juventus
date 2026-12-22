@@ -25,7 +25,8 @@ export async function entrar(_: EstadoForm, dados: FormData): Promise<EstadoForm
   // Bloqueio por tentativas (controlado no servidor, com a chave secreta)
   const admin = clienteAdmin();
   if (admin) {
-    const { data: t } = await admin.from("tentativas_login").select("falhas, bloqueado_ate").eq("email", chave).maybeSingle();
+    const { data: t, error: erroT } = await admin.from("tentativas_login").select("falhas, bloqueado_ate").eq("email", chave).maybeSingle();
+    if (erroT) console.error("Bloqueio por tentativas: não foi possível consultar:", erroT.message);
     if (t?.bloqueado_ate && new Date(t.bloqueado_ate) > new Date()) {
       const min = Math.max(1, Math.ceil((new Date(t.bloqueado_ate).getTime() - Date.now()) / 60000));
       return { erro: `Muitas tentativas com senha errada. Por segurança, este acesso está bloqueado por mais ${min} ${min === 1 ? "minuto" : "minutos"}. Se esqueceu a senha, use “Esqueci minha senha”.`, email };
