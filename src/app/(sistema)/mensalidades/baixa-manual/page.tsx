@@ -6,7 +6,6 @@ import { formatarReal } from "@/lib/formato";
 import { formatarData, normalizar } from "@/lib/normalizacao";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
-import { visualMensalidades } from "@/lib/visual";
 import { desfazerPagamento } from "../actions";
 
 type Alocacao = { valor_alocado: number; cobrancas: { competencia: string; atleta_id: string | null; atletas: { nome: string } | null } | null };
@@ -61,7 +60,6 @@ export default async function BaixaManual(props: PageProps<"/mensalidades/baixa-
       pagamento_cobrancas(valor_alocado, cobrancas(competencia, atleta_id, atletas(nome)))`)
     .eq("origem", "manual").order("criado_em", { ascending: false }).limit(40);
   const lista = (pagamentos ?? []) as unknown as Pagamento[];
-  const novo = (await visualMensalidades()) === "novo";
 
   return (
     <>
@@ -97,11 +95,8 @@ export default async function BaixaManual(props: PageProps<"/mensalidades/baixa-
         )}
       </div>
 
-      {/* visual novo: a lista começa recolhida (abre ao clicar); visual anterior: sempre aberta */}
-      <details className={`bloco rolagem ${novo ? "recolhivel" : ""}`} open={!novo}>
-        <summary style={novo ? undefined : { listStyle: "none", pointerEvents: "none" }}>
-          <h2>Últimos pagamentos manuais{novo ? ` (${lista.length})` : ""}</h2>{novo && <span className="fraco">mostrar</span>}
-        </summary>
+      <details className="bloco rolagem recolhivel">
+        <summary><h2>Últimos pagamentos manuais ({lista.length})</h2><span className="fraco">mostrar</span></summary>
         {error && <div className="aviso erro" role="alert">Não foi possível ler os pagamentos: {error.message}</div>}
         <table>
           <thead><tr><th>Pago em</th><th>Atleta</th><th>Meses</th><th className="n">Valor</th><th>Forma</th><th className="ocultar-movel">Registrado por</th><th><span className="sr-only">Ações</span></th></tr></thead>

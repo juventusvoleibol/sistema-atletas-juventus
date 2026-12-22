@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FormAcao } from "@/components/FormAcao";
+import { LembrarFiltroPainel, SeletorMes } from "@/components/SeletorMes";
 import { RegistrarPagamento, type CobrancaAberta } from "@/components/RegistrarPagamento";
 import { competenciaCurta, competenciaPadrao, competenciasDisponiveis, FORMAS_PAGAMENTO, hojeIso, lerCompetencia, nomeCompetencia } from "@/lib/competencia";
 import { anoAtual, formatarReal } from "@/lib/formato";
@@ -7,9 +8,8 @@ import { formatarData } from "@/lib/normalizacao";
 import { ordenarTurmas } from "@/lib/ordem";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
-import { visualMensalidades } from "@/lib/visual";
+import { filtroPainelGuardado } from "@/lib/filtro-painel";
 import { gerarCobrancas } from "./actions";
-import { PainelAntigo } from "./painel-antigo";
 
 type Cobranca = {
   id: string; atleta_id: string | null; atleta_nome: string | null; nucleo_id: string; nucleo_nome: string | null; turma_id: string | null;
@@ -24,7 +24,8 @@ const maiuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
 export default async function PainelMensalidades(props: PageProps<"/mensalidades">) {
   await exigirPapel(["admin", "financeiro"]);
   const busca = await props.searchParams;
-  if ((await visualMensalidades()) === "antigo") return <PainelAntigo busca={busca} />;
+  // sem mês nem filtro no endereço (ex.: voltou pela aba): usa o que ficou da última vez
+  const guardado = busca.competencia || busca.nucleo || busca.turma ? {} : await filtroPainelGuardado();
 
   const supabase = await criarClienteServidor();
   const [{ data: temporadas }, { data: nucleos }, { data: turmas }] = await Promise.all([
@@ -33,9 +34,9 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
     supabase.from("turmas").select("id, nome, nucleo_id").eq("ativo", true),
   ]);
   const temps = (temporadas ?? []) as { ano: number; meses_cobrados: number[] }[];
-  const competencia = lerCompetencia(String(busca.competencia ?? "")) ?? competenciaPadrao(temps);
-  const nucleo = String(busca.nucleo ?? "");
-  const turma = String(busca.turma ?? "");
+  const competencia = lerCompetencia(String(busca.competencia ?? guardado.competencia ?? "")) ?? competenciaPadrao(temps);
+  const nucleo = String(busca.nucleo ?? guardado.nucleo ?? "");
+  const turma = String(busca.turma ?? guardado.turma ?? "");
   const ver: Ver = busca.ver === "pagas" || busca.lista === "pagas" ? "pagas" : busca.ver === "atraso" ? "atraso" : "aberto";
   const opcoes = competenciasDisponiveis(temps);
   if (!opcoes.includes(competencia)) opcoes.push(competencia);
@@ -107,10 +108,11 @@ export default async function PainelMensalidades(props: PageProps<"/mensalidades
 
   return (
     <>
+      <LembrarFiltroPainel competencia={competencia.slice(0, 7)} nucleo={nucleo} turma={turma} />
       <div className="painel-topo">
         <div className="navega-mes">
           {pos > 0 ? <Link href={link({ competencia: opcoes[pos - 1].slice(0, 7) })} className="botao discreto pequeno" aria-label="Mês anterior">‹</Link> : <span className="botao discreto pequeno desligado">‹</span>}
-          <h2>{maiuscula(nomeCompetencia(competencia))}</h2>
+          <SeletorMes atual={competencia} opcoes={opcoes.map((c) => ({ valor: c, rotulo: maiuscula(nomeCompetencia(c)), href: link({ competencia: c.slice(0, 7) }) }))} />
           {pos < opcoes.length - 1 ? <Link href={link({ competencia: opcoes[pos + 1].slice(0, 7) })} className="botao discreto pequeno" aria-label="Próximo mês">›</Link> : <span className="botao discreto pequeno desligado">›</span>}
         </div>
         <form className="filtros painel-filtros" role="search">

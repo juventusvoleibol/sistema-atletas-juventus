@@ -5,6 +5,7 @@ import { competenciaPadrao, competenciasDisponiveis, FORMAS_PAGAMENTO, hojeIso, 
 import { anoAtual, formatarReal } from "@/lib/formato";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
+import { filtroPainelGuardado } from "@/lib/filtro-painel";
 import { registrarBaixaLote } from "../../actions";
 
 /**
@@ -20,7 +21,8 @@ export default async function BaixaLote(props: PageProps<"/mensalidades/baixa-ma
     supabase.from("nucleos").select("id, nome").eq("ativo", true).order("nome"),
   ]);
   const temps = (temporadas ?? []) as { ano: number; meses_cobrados: number[] }[];
-  const competencia = lerCompetencia(String(busca.competencia ?? "")) ?? competenciaPadrao(temps);
+  // sem mês no endereço: o mesmo mês que ficou escolhido no painel
+  const competencia = lerCompetencia(String(busca.competencia ?? (await filtroPainelGuardado()).competencia ?? "")) ?? competenciaPadrao(temps);
   const nucleo = String(busca.nucleo ?? "");
   const opcoes = competenciasDisponiveis(temps);
 

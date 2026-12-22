@@ -8,9 +8,7 @@ import { competenciaCurta } from "@/lib/competencia";
 import { formatarReal } from "@/lib/formato";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
-import { visualMensalidades } from "@/lib/visual";
 import { conciliarAgora, desfazerConciliacao, salvarLimiares } from "../actions";
-import { ConferirAntigo } from "./antigo";
 
 type Sugestao = { atletas?: { id: string; nome: string }[]; alocacoes?: { cobranca_id: string; valor: number }[]; preselecionar?: boolean };
 type Resolvido = {
@@ -23,7 +21,6 @@ const COMO: Record<string, string> = { automatica: "automática", confirmada: "c
 /** A conferir: fila de revisão dos boletos pagos (uma linha por boleto) e os já conciliados (recolhidos). */
 export default async function AConferir() {
   const usuario = await exigirPapel(["admin", "financeiro"]);
-  if ((await visualMensalidades()) === "antigo") return <ConferirAntigo papel={usuario.papel} />;
 
   const supabase = await criarClienteServidor();
   const [{ data: fila, count }, { data: resolvidos, count: totalResolvidos }, { data: limiares }] = await Promise.all([
