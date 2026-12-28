@@ -43,6 +43,7 @@ export default async function Inicio() {
     "/atletas": { frase: "Cadastro e fichas", cor: "verde" },
     "/importar": { frase: "Planilhas do formulário", cor: "grafite" },
     "/listas": { frase: "Listas em PDF e Word", cor: "bordo" },
+    "/avaliacoes": { frase: "Em breve", cor: "grafite" },
     "/mensalidades": { frase: "Boletos, Pix e painel", cor: "verde" },
     "/admin": { frase: "Núcleos, usuários e mais", cor: "grafite" },
   };

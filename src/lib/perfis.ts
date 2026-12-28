@@ -14,6 +14,7 @@ export const MENU: ItemMenu[] = [
   { href: "/atletas", rotulo: "Atletas", papeis: ["admin", "financeiro", "treinador"] },
   { href: "/importar", rotulo: "Importar formulários", papeis: ["admin"] },
   { href: "/listas", rotulo: "Listas em PDF", papeis: ["admin", "treinador"] },
+  { href: "/avaliacoes", rotulo: "Avaliações", papeis: ["admin", "treinador"] },
   { href: "/mensalidades", rotulo: "Mensalidades", papeis: ["admin", "financeiro"] },
   { href: "/admin", rotulo: "Administração", papeis: ["admin"] },
 ];

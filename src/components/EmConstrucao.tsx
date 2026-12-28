@@ -1,4 +1,5 @@
-export function EmConstrucao({ titulo, etapa, descricao }: { titulo: string; etapa: string; descricao: string }) {
+/** Tela ainda não construída: título, o que ela vai ter e o aviso de que vem depois. */
+export function EmConstrucao({ titulo, descricao, aviso }: { titulo: string; descricao: string; aviso: React.ReactNode }) {
   return (
     <>
       <div className="topo">
@@ -8,7 +9,7 @@ export function EmConstrucao({ titulo, etapa, descricao }: { titulo: string; eta
         </div>
       </div>
       <div className="bloco">
-        <p style={{ margin: 0 }}>Esta tela será construída na <b>{etapa}</b>.</p>
+        <p style={{ margin: 0 }}>{aviso}</p>
       </div>
     </>
   );
