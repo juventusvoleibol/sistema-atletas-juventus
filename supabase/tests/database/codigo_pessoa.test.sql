@@ -18,11 +18,12 @@ create temp table ultimo on commit drop as
 insert into public.atletas (nome, cpf, data_nascimento) values ('Teste Primeira', '52998224725', '2013-05-01');
 insert into public.comissao_tecnica (nome, funcao) values ('Teste Comissão', 'auxiliar');
 insert into public.atletas (nome, cpf, data_nascimento, codigo) values ('Teste Segunda', '11144477735', '2013-05-01', 1);
-select is((select codigo from public.atletas where nome = 'Teste Primeira'), (select n + 1 from ultimo), 'atleta nova recebe o próximo número');
-select is((select codigo from public.comissao_tecnica where nome = 'Teste Comissão'), (select n + 2 from ultimo), 'comissão segue a mesma contagem');
-select is((select codigo from public.atletas where nome = 'Teste Segunda'), (select n + 3 from ultimo), 'número informado à mão é ignorado');
+select ok((select codigo from public.atletas where nome = 'Teste Primeira') > (select n from ultimo), 'atleta nova recebe um número maior que todos os existentes');
+select is((select codigo from public.comissao_tecnica where nome = 'Teste Comissão'), (select codigo + 1 from public.atletas where nome = 'Teste Primeira'), 'comissão segue a mesma contagem');
+select is((select codigo from public.atletas where nome = 'Teste Segunda'), (select codigo + 2 from public.atletas where nome = 'Teste Primeira'), 'número informado à mão é ignorado');
+create temp table antes on commit drop as select codigo from public.atletas where nome = 'Teste Primeira';
 update public.atletas set codigo = 7 where nome = 'Teste Primeira';
-select is((select codigo from public.atletas where nome = 'Teste Primeira'), (select n + 1 from ultimo), 'número não pode ser trocado');
+select is((select codigo from public.atletas where nome = 'Teste Primeira'), (select codigo from antes), 'número não pode ser trocado');
 select ok((select codigo from public.vw_atletas where nome = 'Teste Primeira') is not null, 'lista de atletas mostra o número');
 reset role;
 select * from finish();

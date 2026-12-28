@@ -20,6 +20,9 @@ export default function LayoutSistema({ children }: { children: React.ReactNode 
 async function Moldura({ children }: { children: React.ReactNode }) {
   const usuario = await usuarioAtual();
 
+  // Recebeu senha provisória? Precisa criar a própria antes de usar o sistema.
+  if (usuario.trocarSenha) redirect("/seguranca/trocar-senha");
+
   if (!usuario.papel) {
     return (
       <div className="acesso">
@@ -32,9 +35,6 @@ async function Moldura({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-
-  // Recebeu senha provisória? Precisa criar a própria antes de usar o sistema.
-  if (usuario.trocarSenha) redirect("/seguranca/trocar-senha");
 
   return (
     <div className="app">

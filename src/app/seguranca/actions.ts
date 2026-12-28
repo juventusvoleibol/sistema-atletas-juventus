@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { proximoPasso } from "@/lib/acesso";
+import { clienteAdmin, SEM_CHAVE_SECRETA } from "@/lib/supabase/admin";
 import { criarClienteServidor } from "@/lib/supabase/server";
 
 export type EstadoSeg = { erro?: string };
@@ -16,7 +17,16 @@ export async function trocarSenhaProvisoria(_: EstadoSeg, dados: FormData): Prom
   const supabase = await criarClienteServidor();
   const { error } = await supabase.auth.updateUser({ password: senha });
   if (error) return { erro: /same|different/i.test(error.message) ? "A senha nova precisa ser diferente da provisória." : "Não foi possível salvar a senha. Tente de novo." };
-  await supabase.rpc("marcar_senha_trocada");
+  // a troca é marcada só pelo servidor, depois de a senha mudar de fato (o site não consegue marcar sozinho)
+  const { data } = await supabase.auth.getClaims();
+  const admin = clienteAdmin();
+  const { error: erroMarca } = data?.claims && admin
+    ? await admin.from("perfis").update({ trocar_senha: false }).eq("id", data.claims.sub)
+    : { error: { message: SEM_CHAVE_SECRETA } };
+  if (erroMarca) {
+    console.error("Troca da senha provisória: não foi possível marcar como trocada:", erroMarca.message);
+    return { erro: "A senha foi trocada, mas o sistema não conseguiu liberar o acesso. Avise a administração." };
+  }
   revalidatePath("/", "layout");
   redirect(await proximoPasso(supabase));
 }

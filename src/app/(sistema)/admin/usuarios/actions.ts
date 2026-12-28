@@ -126,7 +126,7 @@ export async function novaSenhaProvisoria(_: EstadoAcao, dados: FormData): Promi
   const { error } = await p.admin.auth.admin.updateUserById(id, { password: senha });
   if (error) return erro("Não foi possível trocar a senha. Tente de novo.");
   await p.supabase.from("perfis").update({ trocar_senha: true }).eq("id", id);
-  await p.admin.from("tentativas_login").delete().eq("email", texto(dados, "email").toLowerCase()); // tira um bloqueio por tentativas
+  await p.admin.rpc("login_desbloquear", { p_conta: texto(dados, "email") }); // tira um bloqueio por tentativas
   revalidatePath("/admin", "layout");
   return ok(`Nova senha provisória: ${senha} — passe para a pessoa; ela cria a própria senha ao entrar.`);
 }

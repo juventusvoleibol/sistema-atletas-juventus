@@ -51,6 +51,11 @@ continua existindo só para testes, com dados fictícios. Siga na ordem e marque
       - *Site URL*: o endereço de produção do site (ex.: `https://sistema.juventusvolei.com.br`
         ou o endereço `.vercel.app` de produção);
       - *Redirect URLs*: o mesmo endereço seguido de `/auth/callback`.
+      - *Sign In / Providers → Email*: ligar **"Secure password change"** e, se o plano oferecer,
+        a proteção contra senhas vazadas. Conferir também que o cadastro público e o login anônimo
+        estão **desligados**.
+      - *Rate Limits*: limites baixos para login e envio de e-mail (o bloqueio do sistema vale para a
+        tela de login; estes limites protegem quem tentar falar direto com o Supabase).
 - [ ] **E-mail de recuperação de senha em português:** *Authentication* → *Emails* → *Reset password*:
       assunto "Juventus Vôlei: criar nova senha" e o corpo de `supabase/templates/recuperar-senha.html`
       (o link aponta para `/auth/confirmar`, que funciona mesmo se a pessoa abrir o e-mail em outro aparelho).

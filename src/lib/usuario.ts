@@ -32,7 +32,8 @@ export const usuarioAtual = cache(async (): Promise<Usuario> => {
     id: claims.sub,
     email: (claims.email as string) ?? "",
     nome: perfil?.nome ?? (claims.email as string) ?? "",
-    papel: perfil?.ativo ? (perfil.papel as Papel) : null,
+    // senha provisória ainda não trocada: sem perfil até trocar (o banco faz o mesmo)
+    papel: perfil?.ativo && !perfil.trocar_senha ? (perfil.papel as Papel) : null,
     trocarSenha: Boolean(perfil?.trocar_senha),
   };
 });
@@ -40,6 +41,7 @@ export const usuarioAtual = cache(async (): Promise<Usuario> => {
 /** Garante que o usuário tem um dos perfis; senão volta para a tela de atletas. */
 export async function exigirPapel(papeis: Papel[]): Promise<Usuario> {
   const usuario = await usuarioAtual();
+  if (usuario.trocarSenha) redirect("/seguranca/trocar-senha");
   if (!usuario.papel || !papeis.includes(usuario.papel)) redirect("/atletas");
   return usuario;
 }
