@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatarCodigo } from "@/lib/codigo";
 import { notFound } from "next/navigation";
 import { FormAcao } from "@/components/FormAcao";
 import { FormAtleta, type ValoresAtleta } from "@/components/FormAtleta";
@@ -127,6 +128,7 @@ export default async function FichaAtleta(props: PageProps<"/atletas/[id]">) {
         <div className="ficha-dados">
           <h1>{atleta.nome}</h1>
           <dl className="atributos">
+            <div><dt>Nº</dt><dd>{formatarCodigo(atleta.codigo)}</dd></div>
             <div><dt>Núcleo</dt><dd>{resumo?.nucleo_nome ?? "sem matrícula"}</dd></div>
             <div><dt>Turma</dt><dd>{resumo?.turma_nome ?? "—"}</dd></div>
             <div><dt>Categoria</dt><dd>{resumo?.categoria_nome ?? "—"}</dd></div>

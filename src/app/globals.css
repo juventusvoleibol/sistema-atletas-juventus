@@ -468,3 +468,6 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 .campo-senha button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); border: 0; background: none;
   color: var(--grafite); font-size: 13px; font-weight: 500; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
 .campo-senha button:hover { color: var(--verde); }
+
+/* Número de cadastro (0042) */
+.codigo { font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; }

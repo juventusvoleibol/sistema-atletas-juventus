@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { formatarCodigo } from "@/lib/codigo";
 import { rotuloParentesco, SITUACOES } from "@/lib/campos";
 import { competenciaCurta, competenciaPadrao, SITUACOES_COBRANCA } from "@/lib/competencia";
 import { digitos, normalizar } from "@/lib/normalizacao";
@@ -46,7 +47,7 @@ export default async function Atletas(props: PageProps<"/atletas">) {
 
   let consulta = supabase
     .from("vw_atletas")
-    .select("id, nome, cpf, nucleo_nome, turma_nome, categoria_nome, situacao, temporada, resp_financeiro_nome, resp_financeiro_parentesco", { count: "exact" })
+    .select("id, codigo, nome, cpf, nucleo_nome, turma_nome, categoria_nome, situacao, temporada, resp_financeiro_nome, resp_financeiro_parentesco", { count: "exact" })
     .order("nome")
     .range(0, limite - 1);
   if (nucleo) consulta = consulta.eq("nucleo_id", nucleo);
@@ -57,6 +58,8 @@ export default async function Atletas(props: PageProps<"/atletas">) {
   if (q) {
     const condicoes = [`nome_normalizado.ilike.%${termo}%`];
     if (numeros.length >= 3) condicoes.push(`cpf.like.%${numeros}%`);
+    // só números, até 5 dígitos: também procura pelo número de cadastro (0042 ou 42)
+    if (numeros && numeros === q.trim() && numeros.length <= 5) condicoes.push(`codigo.eq.${Number(numeros)}`);
     if (idsPorResp.length) condicoes.push(`id.in.(${idsPorResp.join(",")})`);
     consulta = consulta.or(condicoes.join(","));
   }
@@ -90,7 +93,7 @@ export default async function Atletas(props: PageProps<"/atletas">) {
       {busca.excluida && <div className="aviso" role="status">Cadastro excluído definitivamente. Ficou registrado no histórico que houve exclusão, quando e por quem.</div>}
 
       <form className="filtros" role="search">
-        <input type="search" name="q" defaultValue={q} placeholder="Nome, CPF ou responsável" aria-label="Buscar" />
+        <input type="search" name="q" defaultValue={q} placeholder="Nome, nº, CPF ou responsável" aria-label="Buscar" />
         <select name="nucleo" defaultValue={nucleo} aria-label="Núcleo">
           <option value="">Núcleo (todos)</option>
           {(nucleos ?? []).map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}
@@ -121,6 +124,7 @@ export default async function Atletas(props: PageProps<"/atletas">) {
         <table>
           <thead>
             <tr>
+              <th className="codigo">Nº</th>
               <th>Nome</th>
               <th>Núcleo</th>
               <th>Turma</th>
@@ -134,6 +138,7 @@ export default async function Atletas(props: PageProps<"/atletas">) {
             {atletas?.length ? (
               atletas.map((a) => (
                 <tr key={a.id}>
+                  <td className="codigo fraco">{formatarCodigo(a.codigo)}</td>
                   <td><Link href={`/atletas/${a.id}`} prefetch={false} className="linha-link">{a.nome}</Link></td>
                   <td>{a.nucleo_nome ?? "—"}</td>
                   <td>{a.turma_nome ?? "—"}</td>
@@ -159,7 +164,7 @@ export default async function Atletas(props: PageProps<"/atletas">) {
                 </tr>
               ))
             ) : (
-              <tr><td colSpan={verMensalidade ? 7 : 6} className="vazio">{filtrando ? "Nenhum resultado. Confira a grafia ou limpe os filtros." : "Nenhuma atleta cadastrada ainda."}</td></tr>
+              <tr><td colSpan={verMensalidade ? 8 : 7} className="vazio">{filtrando ? "Nenhum resultado. Confira a grafia ou limpe os filtros." : "Nenhuma atleta cadastrada ainda."}</td></tr>
             )}
           </tbody>
         </table>

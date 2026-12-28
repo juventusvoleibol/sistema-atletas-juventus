@@ -5,10 +5,11 @@ import { ordenarTurmas } from "@/lib/ordem";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { exigirPapel } from "@/lib/usuario";
 import { salvarMembroComissao } from "../actions";
+import { formatarCodigo } from "@/lib/codigo";
 
 
 type Membro = {
-  id: string; nome: string; funcao: string; celular: string | null; cpf: string | null; data_nascimento: string | null;
+  id: string; codigo: number; nome: string; funcao: string; celular: string | null; cpf: string | null; data_nascimento: string | null;
   email: string | null; perfil_id: string | null; ativo: boolean;
 };
 type Turma = { id: string; nome: string; nucleo_id: string };
@@ -18,7 +19,7 @@ export default async function ComissaoTecnica() {
   await exigirPapel(["admin"]);
   const supabase = await criarClienteServidor();
   const [{ data: membros }, { data: ligacoes }, { data: nucleos }, { data: turmas }, { data: logins }] = await Promise.all([
-    supabase.from("comissao_tecnica").select("id, nome, funcao, celular, cpf, data_nascimento, email, perfil_id, ativo").order("ativo", { ascending: false }).order("nome"),
+    supabase.from("comissao_tecnica").select("id, codigo, nome, funcao, celular, cpf, data_nascimento, email, perfil_id, ativo").order("ativo", { ascending: false }).order("nome"),
     supabase.from("turma_comissao").select("turma_id, membro_id"),
     supabase.from("nucleos").select("id, nome").eq("ativo", true).order("nome"),
     supabase.from("turmas").select("id, nome, nucleo_id").eq("ativo", true),
@@ -94,7 +95,7 @@ export default async function ComissaoTecnica() {
         {lista.length ? lista.map((m) => (
           <details key={m.id} className={`membro ${m.ativo ? "" : "arquivado"}`}>
             <summary>
-              <span className="membro-nome">{m.nome}</span>
+              <span className="membro-nome"><span className="fraco">{formatarCodigo(m.codigo)}</span> {m.nome}</span>
               <span className="fraco"> · {FUNCOES_COMISSAO[m.funcao] ?? m.funcao}{!m.ativo && " · arquivada"}{m.perfil_id && " · tem login"}</span>
               <div className="fraco membro-turmas">{turmasDe(m.id).map((t) => nomeTurma.get(t)).filter(Boolean).join(", ") || "sem turma"}</div>
             </summary>
