@@ -42,7 +42,8 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
   const [escolhidas, setEscolhidas] = useState<string[]>(PADRAO.filter((c) => colunas.some((x) => x.chave === c)));
   const [titulo, setTitulo] = useState("Listagem de Atletas");
   const [ordem, setOrdem] = useState<"nome" | "turma">("nome");
-  const [gerando, setGerando] = useState(false);
+  const [gerando, setGerando] = useState<"pdf" | "word" | null>(null);
+  const [assinatura, setAssinatura] = useState(false);
   const [mensagem, setMensagem] = useState<{ erro?: string; ok?: string }>({});
   // comissão técnica: vem marcada quem é das turmas das atletas da lista; a pessoa pode tirar ou incluir
   const [ajusteComissao, setAjusteComissao] = useState<Map<string, boolean>>(new Map());
@@ -92,11 +93,12 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
     setFora(novo);
   }
 
-  async function gerarPdf() {
+  async function gerar(formato: "pdf" | "word") {
     setMensagem({});
     if (!incluidas.length) { setMensagem({ erro: "Inclua pelo menos uma atleta." }); return; }
     if (!colunasEscolhidas.length) { setMensagem({ erro: "Escolha pelo menos um campo." }); return; }
-    setGerando(true);
+    setGerando(formato);
+    const nomeFormato = formato === "word" ? "documento do Word" : "PDF";
     try {
       const resposta = await fetch("/listas/pdf", {
         method: "POST",
@@ -108,24 +110,26 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
           filtros: { nucleo, turma, categoria, situacao, idadeDe, idadeAte, soMinhas, campoFiltro, valorFiltro, retiradas: fora.size },
           comissao: comissaoMarcada.map((m) => m.id),
           camposComissao,
+          assinatura,
+          formato,
         }),
       });
       if (!resposta.ok) {
         const corpo = await resposta.json().catch(() => ({}));
-        setMensagem({ erro: corpo.erro ?? "Não foi possível gerar o PDF. Tente de novo." });
+        setMensagem({ erro: corpo.erro ?? `Não foi possível gerar o ${nomeFormato}. Tente de novo.` });
         return;
       }
       const arquivo = await resposta.blob();
-      const nome = /filename="([^"]+)"/.exec(resposta.headers.get("Content-Disposition") ?? "")?.[1] ?? "listagem.pdf";
+      const nome = /filename="([^"]+)"/.exec(resposta.headers.get("Content-Disposition") ?? "")?.[1] ?? (formato === "word" ? "listagem.docx" : "listagem.pdf");
       const url = URL.createObjectURL(arquivo);
       const a = document.createElement("a");
       a.href = url; a.download = nome; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      setMensagem({ ok: `PDF gerado com ${incluidas.length} ${incluidas.length === 1 ? "atleta" : "atletas"}. A geração ficou registrada.` });
+      setMensagem({ ok: `${formato === "word" ? "Documento do Word" : "PDF"} gerado com ${incluidas.length} ${incluidas.length === 1 ? "atleta" : "atletas"}. A geração ficou registrada.` });
     } catch {
       setMensagem({ erro: "Sem conexão com o servidor. Confira a internet e tente de novo." });
     } finally {
-      setGerando(false);
+      setGerando(null);
     }
   }
 
@@ -249,8 +253,11 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
           ) : <p className="fraco">Ninguém cadastrado na comissão técnica (Administração → Comissão técnica).</p>}
           <h2 style={{ marginTop: 18 }}>4. Título e ordem</h2>
           <div className="campo">
-            <label htmlFor="lista_titulo">Título do PDF</label>
+            <label htmlFor="lista_titulo">Título da lista</label>
             <input id="lista_titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} />
+          </div>
+          <div className="checks">
+            <label><input type="checkbox" checked={assinatura} onChange={(e) => setAssinatura(e.target.checked)} /> Coluna para assinatura (espaço em branco para assinar)</label>
           </div>
           <div className="checks">
             <label><input type="radio" name="ordem" checked={ordem === "nome"} onChange={() => setOrdem("nome")} /> Ordem alfabética</label>
@@ -258,9 +265,14 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
           </div>
           {mensagem.erro && <div className="aviso erro" role="alert">{mensagem.erro}</div>}
           {mensagem.ok && <div className="aviso" role="status">{mensagem.ok}</div>}
-          <button type="button" className="botao principal" onClick={gerarPdf} disabled={gerando}>
-            {gerando ? "Gerando PDF…" : "Baixar PDF"}
-          </button>
+          <div className="acoes-lista">
+            <button type="button" className="botao principal" onClick={() => gerar("pdf")} disabled={!!gerando}>
+              {gerando === "pdf" ? "Gerando PDF…" : "Baixar PDF"}
+            </button>
+            <button type="button" className="botao" onClick={() => gerar("word")} disabled={!!gerando}>
+              {gerando === "word" ? "Gerando…" : "Baixar Word (editável)"}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -276,16 +288,16 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
         </div>
         {colunasEscolhidas.length ? (
           <table>
-            <thead><tr><th>#</th>{colunasEscolhidas.map((c) => <th key={c.chave}>{c.rotulo}</th>)}</tr></thead>
+            <thead><tr><th>#</th>{colunasEscolhidas.map((c) => <th key={c.chave}>{c.rotulo}</th>)}{assinatura && <th className="col-assinatura">Assinatura</th>}</tr></thead>
             <tbody>
               {incluidas.slice(0, 100).flatMap((a, i, todas) => {
                 const grupo = [a.valores.nucleo, a.valores.turma].filter(Boolean).join(" · ") || "Sem matrícula";
                 const anterior = i ? [todas[i - 1].valores.nucleo, todas[i - 1].valores.turma].filter(Boolean).join(" · ") || "Sem matrícula" : null;
                 const linhas = [];
                 if (ordem === "turma" && grupo !== anterior) {
-                  linhas.push(<tr key={`g-${a.id}`} className="grupo-previa"><td colSpan={colunasEscolhidas.length + 1}>{grupo}</td></tr>);
+                  linhas.push(<tr key={`g-${a.id}`} className="grupo-previa"><td colSpan={colunasEscolhidas.length + 1 + (assinatura ? 1 : 0)}>{grupo}</td></tr>);
                 }
-                linhas.push(<tr key={a.id}><td className="fraco">{i + 1}</td>{colunasEscolhidas.map((c) => <td key={c.chave}>{valor(a, c.chave)}</td>)}</tr>);
+                linhas.push(<tr key={a.id}><td className="fraco">{i + 1}</td>{colunasEscolhidas.map((c) => <td key={c.chave}>{valor(a, c.chave)}</td>)}{assinatura && <td className="col-assinatura" />}</tr>);
                 return linhas;
               })}
             </tbody>

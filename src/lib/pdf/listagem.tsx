@@ -1,6 +1,7 @@
 import path from "node:path";
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { Coluna } from "../listas";
+import { planejarLista, type PlanoLista } from "../listas-layout";
 
 // Fontes e escudo ficam junto do código (src/lib/pdf/recursos) para irem com o servidor na Vercel
 const RECURSOS = path.join(process.cwd(), "src/lib/pdf/recursos");
@@ -15,8 +16,13 @@ function registrarFontes() {
     ],
   });
   Font.register({ family: "Barlow Condensed", src: path.join(RECURSOS, "barlow-condensed-latin-600-normal.woff"), fontWeight: 600 });
-  Font.registerHyphenationCallback((palavra) => [palavra]); // não quebrar palavras com hífen
   fontesProntas = true;
+}
+
+// Palavras não são quebradas (um CPF ou e-mail cortado com hífen ficaria errado). Só no último
+// recurso, com muitíssimas colunas, palavras longas podem quebrar para não ficar nada sobreposto.
+function quebraDePalavras(quebrar: boolean) {
+  Font.registerHyphenationCallback((palavra) => (quebrar && palavra.length > 14 ? palavra.split("") : [palavra]));
 }
 
 const COR = { bordo: "#852E34", grafite: "#4D4D4D", suave: "#6B6E73", linha: "#E1E2E4", fundo: "#F5F6F7", zebra: "#FAFAFA" };
@@ -29,27 +35,17 @@ const estilos = StyleSheet.create({
   subtitulo: { color: COR.suave, fontSize: 9, marginTop: 2 },
   linhaTabela: { flexDirection: "row", borderBottomWidth: 0.5, borderBottomColor: COR.linha },
   celulaCabecalho: { fontWeight: 600, color: COR.grafite, backgroundColor: COR.fundo, paddingVertical: 5, paddingHorizontal: 4 },
-  celula: { paddingVertical: 4, paddingHorizontal: 4 },
   grupo: { fontFamily: "Barlow Condensed", fontWeight: 600, fontSize: 11, color: COR.bordo, paddingTop: 8, paddingBottom: 3 },
   rodape: { position: "absolute", bottom: 20, left: 32, right: 32, flexDirection: "row", justifyContent: "space-between", fontSize: 7.5, color: COR.suave, borderTopWidth: 0.5, borderTopColor: COR.linha, paddingTop: 5 },
 });
-
-/** Largura relativa de cada coluna (nomes e endereço mais largos). */
-function peso(chave: string): number {
-  if (chave === "nome" || chave === "endereco") return 3;
-  if (/\.(nome|email)$/.test(chave) || chave === "escola" || chave === "turma" || chave === "nucleo") return 2.2;
-  if (/cpf|celular/.test(chave)) return 2.1;
-  if (/data_/.test(chave)) return 1.6;
-  if (chave === "idade" || chave === "altura") return 0.8;
-  return 1.4;
-}
 
 export type DadosPdf = {
   titulo: string;
   descricaoFiltros: string;
   colunas: Coluna[];
   linhas: string[][];
-  paisagem: boolean;
+  /** coluna em branco no fim, com espaço para assinar */
+  assinatura?: boolean;
   /** Quando a ordem é por turma: o grupo (núcleo · turma) de cada linha, para os títulos de grupo */
   grupos?: string[];
   geradoPor: string;
@@ -58,15 +54,51 @@ export type DadosPdf = {
   comissao?: { colunas: { chave: string; rotulo: string }[]; linhas: string[][] };
 };
 
-function Listagem({ titulo, descricaoFiltros, colunas, linhas, paisagem, grupos, geradoPor, geradoEm, comissao }: DadosPdf) {
-  const pesos = colunas.map((c) => peso(c.chave));
-  const total = pesos.reduce((a, b) => a + b, 0) + 0.6;
-  const largura = (p: number) => `${(p / total) * 100}%`;
+/** Tabela com as larguras e a letra do plano (cabeçalho repetido em cada página). */
+function Tabela({ plano, rotulos, linhas, grupos, assinatura, cabecalhoFixo }: {
+  plano: PlanoLista; rotulos: string[]; linhas: string[][]; grupos?: string[]; assinatura: boolean; cabecalhoFixo: boolean;
+}) {
+  const celula = { paddingVertical: plano.fonte >= 8 ? 4 : 2.5, paddingHorizontal: plano.folga, fontSize: plano.fonte };
+  const titulo = { ...celula, paddingVertical: celula.paddingVertical + 1 };
+  const alturaLinha = plano.alturaMinimaLinha ? { minHeight: plano.alturaMinimaLinha } : {};
+  return (
+    <>
+      <View style={estilos.linhaTabela} fixed={cabecalhoFixo}>
+        <Text style={[estilos.celulaCabecalho, titulo, { width: plano.larguraNumero }]}>#</Text>
+        {rotulos.map((r, i) => <Text key={i} style={[estilos.celulaCabecalho, titulo, { width: plano.larguras[i] }]}>{r}</Text>)}
+        {assinatura && <Text style={[estilos.celulaCabecalho, titulo, { width: plano.larguraAssinatura }]}>Assinatura</Text>}
+      </View>
+      {linhas.map((l, n) => (
+        <View key={n} wrap={false}>
+          {grupos && grupos[n] !== grupos[n - 1] && (
+            <Text style={estilos.grupo}>{grupos[n]} ({grupos.filter((g) => g === grupos[n]).length})</Text>
+          )}
+          <View style={[estilos.linhaTabela, alturaLinha, n % 2 && !assinatura ? { backgroundColor: COR.zebra } : {}]}>
+            <Text style={[celula, { width: plano.larguraNumero, color: COR.suave }]}>{n + 1}</Text>
+            {l.map((v, i) => <Text key={i} style={[celula, { width: plano.larguras[i] }]}>{v}</Text>)}
+            {assinatura && (
+              <View style={{ width: plano.larguraAssinatura, borderLeftWidth: 0.5, borderLeftColor: COR.linha }} />
+            )}
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
+
+function Listagem({ titulo, descricaoFiltros, colunas, linhas, assinatura = false, grupos, geradoPor, geradoEm, comissao }: DadosPdf) {
+  const rotulos = colunas.map((c) => c.rotulo);
+  const plano = planejarLista(rotulos, linhas, assinatura);
   const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(geradoEm).replace(", ", " às ");
+  // a comissão técnica usa a mesma página: cabe na largura dela
+  const planoComissao = comissao && comissao.linhas.length
+    ? planejarLista(comissao.colunas.map((c) => c.rotulo), comissao.linhas, false)
+    : null;
+  quebraDePalavras(plano.quebrarPalavras);
 
   return (
     <Document title={titulo} author="Juventus Vôlei" creator="Sistema Juventus Vôlei" language="pt-BR">
-      <Page size="A4" orientation={paisagem ? "landscape" : "portrait"} style={estilos.pagina}>
+      <Page size="A4" orientation={plano.paisagem ? "landscape" : "portrait"} style={estilos.pagina}>
         <View style={estilos.cabecalho} fixed>
           {/* eslint-disable-next-line jsx-a11y/alt-text */}
           <Image src={path.join(RECURSOS, "escudo.png")} style={estilos.escudo} />
@@ -78,46 +110,14 @@ function Listagem({ titulo, descricaoFiltros, colunas, linhas, paisagem, grupos,
           </View>
         </View>
 
-        <View style={estilos.linhaTabela} fixed>
-          <Text style={[estilos.celulaCabecalho, { width: largura(0.6) }]}>#</Text>
-          {colunas.map((c, i) => (
-            <Text key={c.chave} style={[estilos.celulaCabecalho, { width: largura(pesos[i]) }]}>{c.rotulo}</Text>
-          ))}
-        </View>
-        {linhas.map((l, n) => (
-          <View key={n} wrap={false}>
-            {grupos && grupos[n] !== grupos[n - 1] && (
-              <Text style={estilos.grupo}>{grupos[n]} ({grupos.filter((g) => g === grupos[n]).length})</Text>
-            )}
-            <View style={[estilos.linhaTabela, n % 2 ? { backgroundColor: COR.zebra } : {}]}>
-              <Text style={[estilos.celula, { width: largura(0.6), color: COR.suave }]}>{n + 1}</Text>
-              {l.map((v, i) => (
-                <Text key={i} style={[estilos.celula, { width: largura(pesos[i]) }]}>{v}</Text>
-              ))}
-            </View>
-          </View>
-        ))}
+        <Tabela plano={plano} rotulos={rotulos} linhas={linhas} grupos={grupos} assinatura={assinatura} cabecalhoFixo />
 
-        {comissao && comissao.linhas.length > 0 && (() => {
-          const pc = comissao.colunas.map((c) => peso(c.chave === "nome" ? "nome" : c.chave));
-          const tc = pc.reduce((a, b) => a + b, 0) + 0.6;
-          const lc = (p: number) => `${(p / tc) * 100}%`;
-          return (
-            <View wrap={false} style={{ marginTop: 16 }}>
-              <Text style={[estilos.grupo, { fontSize: 13, paddingBottom: 4 }]}>Comissão técnica ({comissao.linhas.length})</Text>
-              <View style={estilos.linhaTabela}>
-                <Text style={[estilos.celulaCabecalho, { width: lc(0.6) }]}>#</Text>
-                {comissao.colunas.map((c, i) => <Text key={c.chave} style={[estilos.celulaCabecalho, { width: lc(pc[i]) }]}>{c.rotulo}</Text>)}
-              </View>
-              {comissao.linhas.map((l, n) => (
-                <View key={n} style={[estilos.linhaTabela, n % 2 ? { backgroundColor: COR.zebra } : {}]}>
-                  <Text style={[estilos.celula, { width: lc(0.6), color: COR.suave }]}>{n + 1}</Text>
-                  {l.map((v, i) => <Text key={i} style={[estilos.celula, { width: lc(pc[i]) }]}>{v}</Text>)}
-                </View>
-              ))}
-            </View>
-          );
-        })()}
+        {comissao && planoComissao && (
+          <View wrap={false} style={{ marginTop: 16 }}>
+            <Text style={[estilos.grupo, { fontSize: 13, paddingBottom: 4 }]}>Comissão técnica ({comissao.linhas.length})</Text>
+            <Tabela plano={planoComissao} rotulos={comissao.colunas.map((c) => c.rotulo)} linhas={comissao.linhas} assinatura={false} cabecalhoFixo={false} />
+          </View>
+        )}
 
         <View style={estilos.rodape} fixed>
           <Text>Gerado em {quando} por {geradoPor}. Documento com dados pessoais. Não compartilhe fora do clube.</Text>

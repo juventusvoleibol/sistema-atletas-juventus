@@ -79,12 +79,23 @@ export async function lerPlanilha(dados: FormData): Promise<PlanilhaLida | Falha
   const { data: anterior } = await supabase.from("importacoes_forms").select("criado_em")
     .eq("arquivo_hash", arquivoHash).order("criado_em", { ascending: false }).limit(1).maybeSingle();
 
+  // A planilha precisa parecer a de respostas do formulário: se nenhuma coluna corresponde aos
+  // campos principais (ex.: enviaram o relatório do banco), para aqui, antes da ligação e da prévia.
+  const sugestoes = cabecalho.map((p) => sugerirDestino(p, doNucleo, mapaSalvo));
+  const ESSENCIAIS = ["campo:nome", "campo:cpf", "campo:data_nascimento", "campo:turma"];
+  const reconhecidos = ESSENCIAIS.filter((d) => sugestoes.includes(d));
+  if (reconhecidos.length === 0) {
+    return {
+      erro: `Esta planilha não parece ser a de respostas do formulário de matrícula: nenhuma coluna corresponde a nome, CPF, data de nascimento ou turma (colunas encontradas: ${cabecalho.slice(0, 6).map((c) => `"${c}"`).join(", ")}${cabecalho.length > 6 ? "…" : ""}). Confira se escolheu o arquivo certo. O relatório do banco é importado em Mensalidades.`,
+    };
+  }
+
   return {
     arquivoNome: nome,
     arquivoHash,
     cabecalho,
     linhas,
-    sugestoes: cabecalho.map((p) => sugerirDestino(p, doNucleo, mapaSalvo)),
+    sugestoes,
     proibidas: cabecalho.map(perguntaProibida),
     exemplos: cabecalho.map((_, i) => linhas.find((l) => l[i])?.[i] ?? ""),
     jaImportadoEm: anterior?.criado_em ?? null,

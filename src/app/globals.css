@@ -471,3 +471,8 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 
 /* Número de cadastro (0042) */
 .codigo { font-variant-numeric: tabular-nums; white-space: nowrap; width: 1%; }
+
+/* Listas: botões de download e coluna de assinatura na prévia */
+.acoes-lista { display: flex; gap: 10px; flex-wrap: wrap; }
+.folha td.col-assinatura, .folha th.col-assinatura { min-width: 140px; border-left: 1px solid var(--linha); }
+.folha td.col-assinatura { height: 30px; }

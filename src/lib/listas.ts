@@ -142,10 +142,3 @@ export function ordenarLista(atletas: AtletaLista[], ordem: "nome" | "turma"): A
     (a.valores.nucleo ?? "").localeCompare(b.valores.nucleo ?? "", "pt-BR") ||
     (a.valores.turma ?? "").localeCompare(b.valores.turma ?? "", "pt-BR") || porNome(a, b));
 }
-
-/** Paisagem quando a tabela não cabe em pé (muitas colunas ou colunas largas). */
-export function usarPaisagem(colunas: string[]): boolean {
-  const larguras: Record<string, number> = { nome: 3, endereco: 3, "mae.nome": 2.5, "pai.nome": 2.5, "fin.nome": 2.5, "mae.email": 2.5, "pai.email": 2.5, escola: 2, cpf: 2, "mae.cpf": 2, "pai.cpf": 2 };
-  const total = colunas.reduce((s, c) => s + (larguras[c] ?? 1.5), 0.6);
-  return colunas.length > 5 || total > 11;
-}

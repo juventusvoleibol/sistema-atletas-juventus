@@ -731,3 +731,10 @@ Relatório feito por outra sessão, só em ambiente local. Corrigidos nesta roda
 - **M5, troca de senha:** `/redefinir-senha` só aceita senha nova de quem chegou pelo link do e-mail na última hora (método `otp`/`recovery` no token). `secure_password_change` ligado no `config.jsonc` (no painel da nuvem: ligar à mão).
 - Ficam para a próxima rodada: M4, M6, M7 e os itens de baixa gravidade. A frase da etapa 8 dizendo que funções criadas no futuro já nascem fechadas para quem não tem login **estava errada** (M7).
 
+### Ajustes pedidos pelo dono, 28/12/2026
+- **Meses pagos pelos boletos:** a prévia avisava que as cobranças de março seriam geradas, mas no juventus-dev elas não apareceram (o mês só era gerado se não tivesse nenhuma cobrança). Agora `gerar_meses_dos_boletos` gera **as que faltam** em cada mês pago por boletos a conferir, mesmo que o mês já tenha algumas; se falhar, a mensagem aparece na tela.
+- **Importação dos formulários:** se nenhuma coluna da planilha corresponde a nome, CPF, data de nascimento ou turma (ex.: enviaram o relatório do banco), o erro aparece **logo ao ler o arquivo**, antes da ligação e da prévia.
+- **Listas: diagramação conforme a quantidade de campos** (`src/lib/listas-layout.ts`, usado no PDF e no Word): escolhe página em pé ou deitada, tamanho da letra (9 a 4,5) e largura de cada coluna pelo conteúdo. A maior palavra de cada coluna (CPF, telefone, e-mail) cabe inteira; o título da coluna também. Só no caso extremo (muitíssimos campos) palavras longas podem quebrar com hífen.
+- **Listas: coluna de assinatura** (substitui a regra da seção 8 "sem coluna em branco"): opção "Coluna para assinatura" na montagem; no PDF e no Word aparece uma coluna em branco com linhas mais altas para assinar. Fica no registro da lista como campo "Assinatura".
+- **Listas: documento editável do Word (.docx)**, biblioteca `docx` (sem dependências inseguras): botão "Baixar Word (editável)", mesmo conteúdo do PDF (cabeçalho com escudo, tabela numerada, comissão técnica, rodapé com o aviso), fonte Arial. Mesmo registro obrigatório em `listas_geradas` (o formato fica em `filtros.formato`).
+

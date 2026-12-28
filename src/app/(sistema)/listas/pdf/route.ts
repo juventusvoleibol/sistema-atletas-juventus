@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { colunasDisponiveis, carregarAtletasLista, ordenarLista, usarPaisagem } from "@/lib/listas";
+import { colunasDisponiveis, carregarAtletasLista, ordenarLista } from "@/lib/listas";
 import { gerarPdfListagem } from "@/lib/pdf/listagem";
+import { gerarWordListagem } from "@/lib/word/listagem";
 import { CAMPOS_COMISSAO, FUNCOES_COMISSAO } from "@/lib/comissao";
 import { formatarCpf, formatarData } from "@/lib/normalizacao";
 import { criarClienteServidor } from "@/lib/supabase/server";
@@ -14,11 +15,15 @@ type Pedido = {
   filtros: Record<string, unknown>;
   comissao?: string[];
   camposComissao?: string[];
+  /** coluna em branco para assinatura */
+  assinatura?: boolean;
+  /** "pdf" (padrão) ou "word" (documento editável .docx) */
+  formato?: "pdf" | "word";
 };
 
 const erro = (mensagem: string, status: number) => NextResponse.json({ erro: mensagem }, { status });
 
-/** Gera o PDF da listagem e grava o registro (quem, quando, título, filtros, campos e atletas). */
+/** Gera a listagem (PDF ou Word) e grava o registro (quem, quando, título, filtros, campos e atletas). */
 export async function POST(request: NextRequest) {
   const supabase = await criarClienteServidor();
   const { data: sessao } = await supabase.auth.getClaims();
@@ -37,6 +42,8 @@ export async function POST(request: NextRequest) {
   if (!ids.length) return erro("Inclua pelo menos uma atleta.", 400);
   if (ids.length > 3000) return erro("Lista grande demais.", 400);
   const titulo = String(pedido.titulo ?? "").trim().slice(0, 120) || "Listagem de Atletas";
+  const word = pedido.formato === "word";
+  const assinatura = pedido.assinatura === true;
 
   const { atletas, campos } = await carregarAtletasLista(supabase, ids);
   const disponiveis = colunasDisponiveis(campos);
@@ -65,32 +72,33 @@ export async function POST(request: NextRequest) {
     gerado_por: usuarioId,
     titulo,
     filtros: {
-      ...(pedido.filtros ?? {}), descricao: pedido.descricaoFiltros, ordem: pedido.ordem,
+      ...(pedido.filtros ?? {}), descricao: pedido.descricaoFiltros, ordem: pedido.ordem, formato: word ? "word" : "pdf",
       ...(comissao ? { comissao: { ids: (membros ?? []).map((m) => m.id), campos: comissao.colunas.map((c) => c.rotulo) } } : {}),
     },
-    campos: colunas.map((c) => c.rotulo),
+    campos: [...colunas.map((c) => c.rotulo), ...(assinatura ? ["Assinatura"] : [])],
     qtd_atletas: lista.length,
     atleta_ids: lista.map((a) => a.id),
   });
-  if (error) return erro("Não foi possível registrar a lista, por isso o PDF não foi gerado. Tente de novo.", 500);
+  if (error) return erro("Não foi possível registrar a lista, por isso o arquivo não foi gerado. Tente de novo.", 500);
 
-  const pdf = await gerarPdfListagem({
+  const dados = {
     titulo,
     descricaoFiltros: String(pedido.descricaoFiltros ?? "").slice(0, 200) || "Todas as atletas",
     colunas,
     linhas: lista.map((a) => colunas.map((c) => (c.chave === "nome" ? a.nome : a.valores[c.chave] ?? ""))),
-    paisagem: usarPaisagem(colunas.map((c) => c.chave)),
+    assinatura,
     grupos: pedido.ordem === "turma" ? lista.map((a) => [a.valores.nucleo, a.valores.turma].filter(Boolean).join(" · ") || "Sem matrícula") : undefined,
     geradoPor: perfil.nome,
     geradoEm: new Date(),
     comissao,
-  });
+  };
+  const conteudo = word ? await gerarWordListagem(dados) : await gerarPdfListagem(dados);
 
   const arquivo = titulo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\w]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "listagem";
-  return new NextResponse(new Uint8Array(pdf), {
+  return new NextResponse(new Uint8Array(conteudo), {
     headers: {
-      "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${arquivo}.pdf"`,
+      "Content-Type": word ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/pdf",
+      "Content-Disposition": `attachment; filename="${arquivo}.${word ? "docx" : "pdf"}"`,
       "Cache-Control": "no-store",
     },
   });

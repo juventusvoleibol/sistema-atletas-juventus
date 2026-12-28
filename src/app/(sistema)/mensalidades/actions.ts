@@ -150,7 +150,8 @@ export async function verificarRelatorio(hash: string, chaves: string[], mesesPa
     const { count } = await supabase.from("cobrancas").select("id", { count: "exact", head: true }).eq("competencia", m);
     const t = (temps ?? []).find((x) => x.ano === Number(m.slice(0, 4)));
     const cobrado = !!t && (t.meses_cobrados as number[]).includes(Number(m.slice(5, 7)));
-    meses.push({ competencia: m, situacao: count ? "gerado" : cobrado ? "sera_gerado" : "fora" });
+    // mês cobrado: as cobranças que faltarem são geradas ao importar (mesmo que o mês já tenha algumas)
+    meses.push({ competencia: m, situacao: !cobrado ? "fora" : count ? "gerado" : "sera_gerado" });
   }
   return {
     meses,
@@ -221,11 +222,15 @@ const textoConciliacao = (r: ResultadoConciliacao) =>
 
 /** Gera as cobranças dos meses que os boletos pagos estão pagando e ainda não existem; devolve o texto do que fez. */
 async function gerarMesesDosBoletos(supabase: Awaited<ReturnType<typeof criarClienteServidor>>): Promise<string> {
-  const { data } = await supabase.rpc("gerar_meses_dos_boletos");
+  const { data, error } = await supabase.rpc("gerar_meses_dos_boletos");
+  if (error) {
+    console.error("Gerar meses dos boletos:", error.message);
+    return ` Atenção: as cobranças dos meses pagos pelos boletos não foram geradas (${error.message}). Gere pelo Painel e clique em “Conciliar de novo”.`;
+  }
   const r = data as { gerados: { competencia: string; criadas: number }[]; fora_da_temporada: string[] } | null;
   if (!r) return "";
   const partes: string[] = [];
-  if (r.gerados.length) partes.push(`Cobranças geradas automaticamente: ${r.gerados.map((g) => nomeCompetencia(g.competencia)).join(", ")}.`);
+  if (r.gerados.length) partes.push(`Cobranças geradas automaticamente: ${r.gerados.map((g) => `${nomeCompetencia(g.competencia)} (${g.criadas})`).join(", ")}.`);
   if (r.fora_da_temporada.length) partes.push(`Boletos de ${r.fora_da_temporada.map(nomeCompetencia).join(", ")} ficaram para conferir: o mês não é cobrado ou a temporada não está cadastrada.`);
   return partes.length ? ` ${partes.join(" ")}` : "";
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CampoDefinicao } from "./campos";
-import { colunasDisponiveis, ordenarLista, usarPaisagem, type AtletaLista } from "./listas";
+import { colunasDisponiveis, ordenarLista, type AtletaLista } from "./listas";
 
 const campo = (chave: string, rotulo: string, ordem: number, extra: Partial<CampoDefinicao> = {}): CampoDefinicao => ({
   id: chave, chave, rotulo, tipo: "texto", opcoes: null, obrigatorio: false, ativo: true, essencial: false,
@@ -28,9 +28,5 @@ describe("ordem e orientação", () => {
   it("alfabética ou por turma", () => {
     expect(ordenarLista(lista, "nome").map((x) => x.nome)).toEqual(["Ana", "Laura", "Sofia"]);
     expect(ordenarLista(lista, "turma").map((x) => x.nome)).toEqual(["Laura", "Ana", "Sofia"]);
-  });
-  it("paisagem quando há muitas colunas", () => {
-    expect(usarPaisagem(["nome", "cpf", "turma"])).toBe(false);
-    expect(usarPaisagem(["nome", "cpf", "mae.nome", "mae.cpf", "pai.nome", "pai.cpf"])).toBe(true);
   });
 });
