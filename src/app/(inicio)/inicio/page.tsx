@@ -38,28 +38,46 @@ export default async function Inicio() {
       : atraso.count ? plural(atraso.count, "mensalidade em atraso", "mensalidades em atraso") : null,
   };
 
+  // frase curta e cor de destaque de cada área
+  const AREAS: Record<string, { frase: string; cor: string }> = {
+    "/atletas": { frase: "Cadastro e fichas", cor: "verde" },
+    "/importar": { frase: "Planilhas do formulário", cor: "grafite" },
+    "/listas": { frase: "Listas em PDF e Word", cor: "bordo" },
+    "/mensalidades": { frase: "Boletos, Pix e painel", cor: "verde" },
+    "/admin": { frase: "Núcleos, usuários e mais", cor: "grafite" },
+  };
+  const areas = menuDoPapel(papel).filter((item) => item.href !== "/inicio");
+
   return (
     <div className="inicio">
-      <header className="inicio-topo">
-        <span className="fraco">{usuario.nome} · {NOMES_PAPEIS[papel]}</span>
-        <form action={sair}><button className="link">Sair</button></form>
-      </header>
+      <section className="inicio-heroi">
+        <header className="inicio-topo">
+          <span>{usuario.nome} · {NOMES_PAPEIS[papel]}</span>
+          <form action={sair}><button className="link">Sair</button></form>
+        </header>
+        <div className="inicio-heroi-conteudo">
+          <div className="inicio-escudo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/escudo-juventus-128.png" alt="Escudo da Juventus" width={92} height={92} />
+          </div>
+          <p className="inicio-saudacao">{saudacao()}, {usuario.nome.split(" ")[0]}</p>
+          <h1>Juventus Vôlei</h1>
+        </div>
+      </section>
 
-      <div className="inicio-centro">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/escudo-juventus-128.png" alt="Escudo da Juventus" width={112} height={112} />
-        <h1>Juventus Vôlei</h1>
-        <p className="inicio-saudacao">{saudacao()}, {usuario.nome.split(" ")[0]}.</p>
+      <nav className="inicio-blocos" aria-label="Áreas do sistema">
+        {areas.map((item, i) => (
+          <Link key={item.href} href={item.href} prefetch={false} className={`inicio-bloco cor-${AREAS[item.href]?.cor ?? "verde"}`}
+            style={{ animationDelay: `${120 + i * 70}ms` }}>
+            <span className="inicio-bloco-nome">{item.rotulo}</span>
+            <span className="inicio-bloco-frase">{AREAS[item.href]?.frase}</span>
+            {aviso[item.href] && <span className="inicio-bloco-aviso">{aviso[item.href]}</span>}
+            <span className="inicio-bloco-seta" aria-hidden="true">→</span>
+          </Link>
+        ))}
+      </nav>
 
-        <nav className="inicio-blocos" aria-label="Áreas do sistema">
-          {menuDoPapel(papel).filter((item) => item.href !== "/inicio").map((item) => (
-            <Link key={item.href} href={item.href} prefetch={false} className="inicio-bloco">
-              <span className="inicio-bloco-nome">{item.rotulo}</span>
-              {aviso[item.href] && <span className="inicio-bloco-aviso">{aviso[item.href]}</span>}
-            </Link>
-          ))}
-        </nav>
-      </div>
+      <p className="inicio-rodape">Juventus Vôlei · Teutônia, RS</p>
     </div>
   );
 }
