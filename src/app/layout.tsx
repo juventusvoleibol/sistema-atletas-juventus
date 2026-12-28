@@ -14,7 +14,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR">
-      <body>{children}</body>
+      <body>
+        {children}
+        <p className="credito" aria-hidden="true">Desenvolvido por Yuri D. Tiggemann</p>
+      </body>
     </html>
   );
 }
