@@ -11,5 +11,5 @@ export async function proximoPasso(supabase: Cliente): Promise<string> {
   const { data: perfil } = await supabase.from("perfis").select("papel, ativo, trocar_senha").eq("id", claims.sub).maybeSingle();
   if (!perfil?.ativo) return "/atletas"; // a tela mostra "acesso desativado"
   if (perfil.trocar_senha) return "/seguranca/trocar-senha";
-  return "/atletas";
+  return "/inicio";
 }

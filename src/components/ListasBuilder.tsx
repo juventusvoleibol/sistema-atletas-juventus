@@ -257,7 +257,7 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
             <input id="lista_titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} />
           </div>
           <div className="checks">
-            <label><input type="checkbox" checked={assinatura} onChange={(e) => setAssinatura(e.target.checked)} /> Coluna para assinatura (espaço em branco para assinar)</label>
+            <label><input type="checkbox" checked={assinatura} onChange={(e) => setAssinatura(e.target.checked)} /> Coluna para assinatura (atletas e comissão técnica)</label>
           </div>
           <div className="checks">
             <label><input type="radio" name="ordem" checked={ordem === "nome"} onChange={() => setOrdem("nome")} /> Ordem alfabética</label>
@@ -270,7 +270,7 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
               {gerando === "pdf" ? "Gerando PDF…" : "Baixar PDF"}
             </button>
             <button type="button" className="botao" onClick={() => gerar("word")} disabled={!!gerando}>
-              {gerando === "word" ? "Gerando…" : "Baixar Word (editável)"}
+              {gerando === "word" ? "Gerando Word…" : "Baixar Word"}
             </button>
           </div>
         </div>
@@ -308,10 +308,10 @@ export function ListasBuilder({ atletas, colunas, nucleos, turmas, categorias, m
           <>
             <h4 className="folha-comissao">Comissão técnica ({comissaoMarcada.length})</h4>
             <table>
-              <thead><tr><th>#</th><th>Nome</th>{camposComissaoEscolhidos.map((c) => <th key={c.chave}>{c.rotulo}</th>)}</tr></thead>
+              <thead><tr><th>#</th><th>Nome</th>{camposComissaoEscolhidos.map((c) => <th key={c.chave}>{c.rotulo}</th>)}{assinatura && <th className="col-assinatura">Assinatura</th>}</tr></thead>
               <tbody>
                 {comissaoMarcada.map((m, i) => (
-                  <tr key={m.id}><td className="fraco">{i + 1}</td><td>{m.nome}</td>{camposComissaoEscolhidos.map((c) => <td key={c.chave}>{valorComissao(m, c.chave)}</td>)}</tr>
+                  <tr key={m.id}><td className="fraco">{i + 1}</td><td>{m.nome}</td>{camposComissaoEscolhidos.map((c) => <td key={c.chave}>{valorComissao(m, c.chave)}</td>)}{assinatura && <td className="col-assinatura" />}</tr>
                 ))}
               </tbody>
             </table>

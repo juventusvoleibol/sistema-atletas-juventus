@@ -4,14 +4,15 @@ import { menuDoPapel, podeAcessar } from "./perfis";
 describe("menu por perfil", () => {
   it("admin vê todos os itens", () => {
     expect(menuDoPapel("admin").map((i) => i.href)).toEqual([
+      "/inicio",
       "/atletas", "/importar", "/listas", "/mensalidades", "/admin",
     ]);
   });
   it("financeiro vê atletas e mensalidades", () => {
-    expect(menuDoPapel("financeiro").map((i) => i.href)).toEqual(["/atletas", "/mensalidades"]);
+    expect(menuDoPapel("financeiro").map((i) => i.href)).toEqual(["/inicio", "/atletas", "/mensalidades"]);
   });
   it("treinador vê atletas e listas", () => {
-    expect(menuDoPapel("treinador").map((i) => i.href)).toEqual(["/atletas", "/listas"]);
+    expect(menuDoPapel("treinador").map((i) => i.href)).toEqual(["/inicio", "/atletas", "/listas"]);
   });
   it("bloqueia rotas fora do perfil, inclusive subpáginas", () => {
     expect(podeAcessar("treinador", "/mensalidades")).toBe(false);

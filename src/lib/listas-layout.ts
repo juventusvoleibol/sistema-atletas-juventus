@@ -33,7 +33,12 @@ const palavras = (texto: string) => texto.split(/\s+/).filter(Boolean);
 const maiorPalavra = (texto: string) => palavras(texto).reduce((m, p) => Math.max(m, p.length), 0);
 
 /** Fontes: "barlow" (PDF) ou "arial" (Word, mais larga). */
-export function planejarLista(rotulos: string[], linhas: string[][], assinatura = false, totalLinhas = linhas.length, fonteLetra: "barlow" | "arial" = "barlow"): PlanoLista {
+export function planejarLista(
+  rotulos: string[], linhas: string[][], assinatura = false, totalLinhas = linhas.length,
+  fonteLetra: "barlow" | "arial" = "barlow",
+  /** página já escolhida (ex.: bloco da comissão técnica na mesma página da lista) */
+  paginaFixa?: "em_pe" | "deitada",
+): PlanoLista {
   const fator = fonteLetra === "arial" ? 1.2 : 1;
   const LARGURA_LETRA = LARGURA_BARLOW * fator;
   const LARGURA_LETRA_TITULO = LARGURA_TITULO_BARLOW * fator;
@@ -59,11 +64,12 @@ export function planejarLista(rotulos: string[], linhas: string[][], assinatura 
   // guarda a primeira diagramação que coube; se nela os textos ficarem muito espremidos
   // (endereço em muitas linhas), tenta letra um pouco menor para dar mais espaço às colunas
   let primeiro: PlanoLista | null = null;
-  for (const paisagem of [false, true]) {
+  const orientacoes = paginaFixa ? [paginaFixa === "deitada"] : [false, true];
+  for (const paisagem of orientacoes) {
     const util = (paisagem ? A4.maior : A4.menor) - MARGENS;
     for (const fonte of FONTES) {
       // em pé, só com letra de bom tamanho; abaixo disso é melhor deitar a página
-      if (!paisagem && fonte < 8) break;
+      if (!paisagem && fonte < 8 && !paginaFixa) break;
       const folga = fonte >= 8 ? 4 : fonte >= 6 ? 2.5 : 1.8;
       const letra = fonte * LARGURA_LETRA;
       const letraTitulo = fonte * LARGURA_LETRA_TITULO;
@@ -104,7 +110,8 @@ export function planejarLista(rotulos: string[], linhas: string[][], assinatura 
   // Último recurso (muitíssimas colunas): menor letra, página deitada, larguras proporcionais
   // e palavras longas podem ser quebradas para nada ficar sobreposto.
   const fonte = FONTES[FONTES.length - 1];
-  const util = A4.maior - MARGENS;
+  const deitada = paginaFixa ? paginaFixa === "deitada" : true;
+  const util = (deitada ? A4.maior : A4.menor) - MARGENS;
   const larguraNumero = digitos * fonte * LARGURA_LETRA + 5;
   const larguraAssinatura = assinatura ? 90 : 0;
   // o título de cada coluna continua cabendo (só os dados longos podem ser quebrados)
@@ -112,7 +119,7 @@ export function planejarLista(rotulos: string[], linhas: string[][], assinatura 
   const somaPesos = pesos.reduce((a, b) => a + b, 0);
   const disponivel = util - larguraNumero - larguraAssinatura;
   return {
-    paisagem: true, fonte, folga: 1.8, larguraNumero,
+    paisagem: deitada, fonte, folga: 1.8, larguraNumero,
     larguras: pesos.map((p) => (p / somaPesos) * disponivel),
     larguraAssinatura, alturaMinimaLinha: assinatura ? 24 : 0, quebrarPalavras: true,
   };

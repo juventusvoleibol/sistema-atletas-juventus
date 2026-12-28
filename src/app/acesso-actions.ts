@@ -131,5 +131,5 @@ export async function redefinirSenha(_: EstadoForm, dados: FormData): Promise<Es
   const admin = clienteAdmin();
   if (admin) await admin.from("perfis").update({ trocar_senha: false }).eq("id", data.claims.sub).eq("trocar_senha", true);
   revalidatePath("/", "layout");
-  redirect("/atletas");
+  redirect("/inicio");
 }

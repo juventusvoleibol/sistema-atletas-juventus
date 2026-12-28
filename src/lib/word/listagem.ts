@@ -91,7 +91,7 @@ export async function gerarWordListagem({ titulo, descricaoFiltros, colunas, lin
       children: [new TextRun({ text: `Comissão técnica (${comissao.linhas.length})`, font: FONTE, size: 24, bold: true, color: COR.bordo })],
     }));
     const rc = comissao.colunas.map((c) => c.rotulo);
-    blocos.push(tabela(rc, comissao.linhas, false, planejarLista(rc, comissao.linhas, false, comissao.linhas.length, "arial")));
+    blocos.push(tabela(rc, comissao.linhas, assinatura, planejarLista(rc, comissao.linhas, assinatura, comissao.linhas.length, "arial", plano.paisagem ? "deitada" : "em_pe")));
   }
 
   const documento = new Document({

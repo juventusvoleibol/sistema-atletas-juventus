@@ -10,6 +10,7 @@ export type ItemMenu = { href: string; rotulo: string; papeis: Papel[] };
 
 /** Menu lateral. Cada item aparece só para os perfis listados (seção 10 do CLAUDE.md). */
 export const MENU: ItemMenu[] = [
+  { href: "/inicio", rotulo: "Início", papeis: ["admin", "financeiro", "treinador"] },
   { href: "/atletas", rotulo: "Atletas", papeis: ["admin", "financeiro", "treinador"] },
   { href: "/importar", rotulo: "Importar formulários", papeis: ["admin"] },
   { href: "/listas", rotulo: "Listas em PDF", papeis: ["admin", "treinador"] },

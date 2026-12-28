@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const tipo = url.searchParams.get("type") as EmailOtpType | null;
   const proximo = url.searchParams.get("proximo") ?? "/redefinir-senha";
   // Só aceita caminhos internos, para o link não poder mandar a pessoa para outro site
-  const destino = proximo.startsWith("/") && !proximo.startsWith("//") ? proximo : "/atletas";
+  const destino = proximo.startsWith("/") && !proximo.startsWith("//") ? proximo : "/inicio";
 
   if (tokenHash && tipo) {
     const supabase = await criarClienteServidor();

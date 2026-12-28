@@ -42,6 +42,6 @@ export const usuarioAtual = cache(async (): Promise<Usuario> => {
 export async function exigirPapel(papeis: Papel[]): Promise<Usuario> {
   const usuario = await usuarioAtual();
   if (usuario.trocarSenha) redirect("/seguranca/trocar-senha");
-  if (!usuario.papel || !papeis.includes(usuario.papel)) redirect("/atletas");
+  if (!usuario.papel || !papeis.includes(usuario.papel)) redirect("/inicio");
   return usuario;
 }

@@ -476,3 +476,21 @@ dialog.confirmacao { text-align: left; font-weight: 400; }
 .acoes-lista { display: flex; gap: 10px; flex-wrap: wrap; }
 .folha td.col-assinatura, .folha th.col-assinatura { min-width: 140px; border-left: 1px solid var(--linha); }
 .folha td.col-assinatura { height: 30px; }
+
+/* Tela inicial */
+.inicio { max-width: 1040px; }
+.inicio-boas-vindas { display: flex; align-items: center; gap: 24px; background: #fff; border: 1px solid var(--linha); border-top: 4px solid var(--bordo); border-radius: 6px; padding: 28px 32px; margin-bottom: 24px; }
+.inicio-boas-vindas img { flex: none; }
+.inicio-saudacao { margin: 0; color: var(--bordo); font-weight: 500; }
+.inicio-boas-vindas h1 { font-family: var(--cond); font-weight: 600; font-size: 40px; line-height: 1.05; margin: 2px 0 6px; color: var(--grafite); }
+.inicio-texto { margin: 0; color: var(--suave); max-width: 560px; }
+.inicio-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.inicio-cartao { white-space: normal; min-width: 0; display: flex; flex-direction: column; gap: 8px; background: #fff; border: 1px solid var(--linha); border-left: 4px solid var(--verde); border-radius: 6px; padding: 18px 20px; color: inherit; text-decoration: none; transition: border-color .15s, background .15s; }
+.inicio-cartao:hover { background: var(--verde-tint); border-color: var(--verde); }
+.inicio-cartao h2 { font-family: var(--cond); font-weight: 600; font-size: 22px; margin: 0; color: var(--grafite); }
+.inicio-cartao p { margin: 0; color: var(--suave); font-size: 14px; flex: 1; }
+.inicio-numero { font-variant-numeric: tabular-nums; font-weight: 500; color: var(--verde-escuro); font-size: 14px; }
+.inicio-numero.alerta { color: var(--bordo); }
+.inicio-abrir { font-size: 13px; color: var(--verde); font-weight: 500; }
+.inicio-rodape { margin-top: 24px; font-size: 13px; }
+@media (max-width: 640px) { .inicio-boas-vindas { flex-direction: column; align-items: flex-start; padding: 20px; } .inicio-boas-vindas h1 { font-size: 32px; } }

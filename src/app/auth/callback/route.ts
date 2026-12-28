@@ -10,9 +10,9 @@ export async function GET(request: NextRequest) {
   const protocolo = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
   const origem = `${protocolo}://${host}`;
   const codigo = url.searchParams.get("code");
-  const proximo = url.searchParams.get("proximo") ?? "/atletas";
+  const proximo = url.searchParams.get("proximo") ?? "/inicio";
   // Só aceita caminhos internos, para o link não poder mandar a pessoa para outro site
-  const destino = proximo.startsWith("/") && !proximo.startsWith("//") ? proximo : "/atletas";
+  const destino = proximo.startsWith("/") && !proximo.startsWith("//") ? proximo : "/inicio";
 
   if (codigo) {
     const supabase = await criarClienteServidor();

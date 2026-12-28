@@ -92,7 +92,7 @@ function Listagem({ titulo, descricaoFiltros, colunas, linhas, assinatura = fals
   const quando = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }).format(geradoEm).replace(", ", " às ");
   // a comissão técnica usa a mesma página: cabe na largura dela
   const planoComissao = comissao && comissao.linhas.length
-    ? planejarLista(comissao.colunas.map((c) => c.rotulo), comissao.linhas, false)
+    ? planejarLista(comissao.colunas.map((c) => c.rotulo), comissao.linhas, assinatura, comissao.linhas.length, "barlow", plano.paisagem ? "deitada" : "em_pe")
     : null;
   quebraDePalavras(plano.quebrarPalavras);
 
@@ -115,7 +115,7 @@ function Listagem({ titulo, descricaoFiltros, colunas, linhas, assinatura = fals
         {comissao && planoComissao && (
           <View wrap={false} style={{ marginTop: 16 }}>
             <Text style={[estilos.grupo, { fontSize: 13, paddingBottom: 4 }]}>Comissão técnica ({comissao.linhas.length})</Text>
-            <Tabela plano={planoComissao} rotulos={comissao.colunas.map((c) => c.rotulo)} linhas={comissao.linhas} assinatura={false} cabecalhoFixo={false} />
+            <Tabela plano={planoComissao} rotulos={comissao.colunas.map((c) => c.rotulo)} linhas={comissao.linhas} assinatura={assinatura} cabecalhoFixo={false} />
           </View>
         )}
 

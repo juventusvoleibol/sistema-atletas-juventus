@@ -39,3 +39,13 @@ describe("diagramação das listas", () => {
     expect(p.alturaMinimaLinha).toBeGreaterThanOrEqual(24);
   });
 });
+
+describe("bloco da comissão técnica", () => {
+  it("cabe na página já escolhida (em pé), mesmo com muitos campos", () => {
+    const rot = ["Nome", "Função", "Celular", "CPF", "Nascimento", "E-mail"];
+    const l = ["Bruno Preparador Fictício", "Preparador(a) físico(a)", "(51) 99800-1003", "529.982.247-25", "20/01/1985", "aline.auxiliar@exemplo.com"];
+    const p = planejarLista(rot, [l], true, 1, "barlow", "em_pe");
+    expect(p.paisagem).toBe(false);
+    expect(largura(p)).toBeLessThanOrEqual(595.28 - 64 + 0.01);
+  });
+});
