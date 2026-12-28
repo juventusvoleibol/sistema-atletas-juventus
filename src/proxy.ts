@@ -19,6 +19,19 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Link de "criar nova senha" do e-mail padrão do Supabase: se o endereço de retorno não estiver
+  // liberado no painel, o Supabase devolve a pessoa para a página inicial com "?code=...".
+  // Leva esse código para a rota que troca o código pela sessão e abre a tela de senha nova.
+  const codigo = request.nextUrl.searchParams.get("code");
+  if (codigo && !request.nextUrl.pathname.startsWith("/auth")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/callback";
+    url.search = "";
+    url.searchParams.set("code", codigo);
+    url.searchParams.set("proximo", "/redefinir-senha");
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(
