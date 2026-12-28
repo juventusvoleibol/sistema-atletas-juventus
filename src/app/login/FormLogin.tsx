@@ -1,5 +1,6 @@
 "use client";
 
+import { CampoSenha } from "@/components/CampoSenha";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
@@ -26,7 +27,7 @@ export function FormLogin() {
       </div>
       <div className="campo">
         <label htmlFor="senha">Senha</label>
-        <input id="senha" name="senha" type="password" autoComplete="current-password" required />
+        <CampoSenha id="senha" name="senha" autoComplete="current-password" required />
       </div>
       <button className="botao principal" disabled={enviando}>{enviando ? "Entrando…" : "Entrar"}</button>
       <p className="rodape"><Link href="/recuperar-senha" className="link">Esqueci minha senha</Link></p>

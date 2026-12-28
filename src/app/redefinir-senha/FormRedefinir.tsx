@@ -1,5 +1,6 @@
 "use client";
 
+import { CampoSenha } from "@/components/CampoSenha";
 import { useActionState } from "react";
 import { redefinirSenha, type EstadoForm } from "../acesso-actions";
 
@@ -11,11 +12,11 @@ export function FormRedefinir() {
       <p className="fraco" style={{ marginTop: 0 }}>Pelo menos 8 caracteres, com letras e números.</p>
       <div className="campo">
         <label htmlFor="senha">Nova senha</label>
-        <input id="senha" name="senha" type="password" autoComplete="new-password" required autoFocus />
+        <CampoSenha id="senha" name="senha" autoComplete="new-password" required autoFocus />
       </div>
       <div className="campo">
         <label htmlFor="confirmacao">Repita a nova senha</label>
-        <input id="confirmacao" name="confirmacao" type="password" autoComplete="new-password" required />
+        <CampoSenha id="confirmacao" name="confirmacao" autoComplete="new-password" required />
       </div>
       <button className="botao principal" disabled={enviando}>{enviando ? "Salvando…" : "Salvar nova senha"}</button>
     </form>
