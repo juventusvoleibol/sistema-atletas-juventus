@@ -112,7 +112,23 @@ continua existindo só para testes, com dados fictícios. Siga na ordem e marque
 - [ ] Mensalmente, o admin olha **Administração → Listas geradas** (quem gerou listas com dados de menores).
 - [ ] Pedido de exclusão de dados por uma família: ficha da atleta → *Excluir definitivamente* (fica
       registrado quem, quando e o motivo).
-- [ ] Backups: o plano Pro faz backup diário automático. Conferir de vez em quando em *Database* → *Backups*.
+- [ ] Backups: o plano Pro faz backup diário automático (guarda os últimos 7 dias). Conferir de vez em
+      quando em *Database* → *Backups*. Restaurar volta o sistema **inteiro** para aquele dia (o que foi
+      feito depois se perde) e deixa o site fora do ar por alguns minutos.
+- [ ] **Cópia mensal guardada fora do Supabase** (garantia caso se perca o acesso à conta). Definir a
+      pessoa responsável e um lembrete fixo (ex.: todo dia 1º). Passo a passo:
+  1. No projeto de produção: *Database* → *Backups* → na cópia mais recente, **Download**.
+  2. Proteger com senha antes de guardar (o arquivo tem dados de menores). Com o **7-Zip** (gratuito):
+     botão direito no arquivo → *7-Zip* → *Adicionar ao arquivo…* → em "Criptografia", senha forte,
+     **AES-256** e marcar **"Criptografar nomes de arquivos"** → OK.
+  3. Guardar o arquivo protegido num pendrive ou HD externo **do clube**, em local fechado, ou numa pasta
+     de nuvem só da diretoria. Nome sugerido: `backup-juventus-AAAA-MM.7z`.
+  4. **Apagar o arquivo original sem senha** da pasta Downloads e da lixeira.
+  5. A senha do 7-Zip fica num lugar seguro, conhecida por mais de uma pessoa da diretoria (sem ela a
+     cópia não serve).
+  6. Manter as cópias dos **últimos 12 meses**; ao guardar uma nova, apagar a de 13 meses atrás.
+  - Essa cópia é só para desastre: restaurar exige alguém com conhecimento técnico, que carrega o
+    arquivo num projeto novo do Supabase. Nos problemas comuns, usa-se o backup diário do painel.
 
 ## Parte H. Login (etapa 9, já pronta)
 
